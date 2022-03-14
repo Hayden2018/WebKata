@@ -21,34 +21,30 @@ function Game() {
     this.moves = [];
     this.captures = {'b': 0, 'w': 0};
 
-    this.refreshCanvas = () => {
-        if (!this.canvas) return;
-        let ctx = this.canvas.getContext('2d');
-        let stone = {'b': this.bs, 'w': this.ws};
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        for (let i = 0; i < 19; ++i) {
-            for (let j = 0; j < 19; ++j) {
-                let s = this.currentBoard[i][j];
-                if (s === '_') continue;
-                let x = i * 0.052 * this.size + 0.009 * this.size;
-                let y = j * 0.052 * this.size + 0.009 * this.size;
-                ctx.drawImage(stone[s], x , y, this.size / 21, this.size / 21);
-                ctx.fillText(this.stoneGroup[i][j], x + 1, y);
-                ctx.fillText(this.groupLife[this.stoneGroup[i][j]], x + this.size / 21 - 3, y);
-            }
-        }
-    }
-
-    this.validKO = (x, y) => {
+    this._KO = (x, y) => {
         let numMove = this.moves.length;
         if (numMove > 6) {
             let pos = convertCoordinate(x, y);
-            if (pos === this.moves[numMove - 2].position && this.moves[numMove - 1].captures === 1) return false;
+            if (pos === this.moves[numMove - 2].position && this.moves[numMove - 1].captures === 1) return true;
         }
-        return true;
+        return false;
     }
 
-    this.performCapture = (x, y) => {
+    this._computeGroupLife = g => {
+        let life = new Set();
+        for (let i = 0; i < 19; ++i) {
+            for (let j = 0; j < 19; ++j) {
+                if (this.stoneGroup[i][j] !== g) continue;
+                if (i !== 0 && this.currentBoard[i-1][j] === '_') life.add(convertCoordinate(i - 1, j));
+                if (i !== 18 && this.currentBoard[i+1][j] === '_') life.add(convertCoordinate(i + 1, j));
+                if (j !== 0 && this.currentBoard[i][j-1] === '_') life.add(convertCoordinate(i, j - 1));
+                if (j !== 18 && this.currentBoard[i][j+1] === '_') life.add(convertCoordinate(i, j + 1));
+            }
+        }
+        return Array.from(life).length;
+    }
+
+    this._performCapture = (x, y) => {
         let opponent = (this.current === 'b') ? 'w' : 'b';
         let groups = new Set();
         let captures = 0;
@@ -78,40 +74,26 @@ function Game() {
         return captures;
     }
 
-    this.joinGroup = (a, b) => {
+    this._joinGroup = (a, b) => {
         for (let i = 0; i < 19; ++i) {
             for (let j = 0; j < 19; ++j) {
                 if (this.stoneGroup[i][j] === b) this.stoneGroup[i][j] = a;
             }
         }
-        this.groupLife[a] = this.calculateGroupLife(a);
+        this.groupLife[a] = this._computeGroupLife(a);
         delete this.groupLife[b];
         return true;
     }
 
-    this.restoreOpponentLife = (x, y) => {
+    this._restoreOpponentLife = (x, y) => {
         let opponent = (this.current === 'b') ? 'w' : 'b';
-        if (x !== 0 && this.currentBoard[x-1][y] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this.calculateGroupLife(this.stoneGroup[x-1][y]);
-        if (x !== 18 && this.currentBoard[x+1][y] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this.calculateGroupLife(this.stoneGroup[x+1][y]);
-        if (y !== 0 && this.currentBoard[x][y-1] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this.calculateGroupLife(this.stoneGroup[x][y-1]);
-        if (y !== 18 && this.currentBoard[x][y+1] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this.calculateGroupLife(this.stoneGroup[x][y+1]);
+        if (x !== 0 && this.currentBoard[x-1][y] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x-1][y]);
+        if (x !== 18 && this.currentBoard[x+1][y] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x+1][y]);
+        if (y !== 0 && this.currentBoard[x][y-1] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x][y-1]);
+        if (y !== 18 && this.currentBoard[x][y+1] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x][y+1]);
     }
 
-    this.calculateGroupLife = g => {
-        let life = new Set();
-        for (let i = 0; i < 19; ++i) {
-            for (let j = 0; j < 19; ++j) {
-                if (this.stoneGroup[i][j] !== g) continue;
-                if (i !== 0 && this.currentBoard[i-1][j] === '_') life.add(convertCoordinate(i - 1, j));
-                if (i !== 18 && this.currentBoard[i+1][j] === '_') life.add(convertCoordinate(i + 1, j));
-                if (j !== 0 && this.currentBoard[i][j-1] === '_') life.add(convertCoordinate(i, j - 1));
-                if (j !== 18 && this.currentBoard[i][j+1] === '_') life.add(convertCoordinate(i, j + 1));
-            }
-        }
-        return Array.from(life).length;
-    }
-
-    this.validLife = (x, y) => {
+    this._addStone = (x, y) => {
         
         let life = 4;
         if (x === 0 || this.currentBoard[x-1][y] !== '_') life -= 1;
@@ -135,15 +117,15 @@ function Game() {
                 if (this.groupLife[g] + life > 1) {
                     this.stoneGroup[x][y] = g;
                     this.currentBoard[x][y] = this.current;
-                    this.groupLife[g] = this.calculateGroupLife(g);
+                    this.groupLife[g] = this._computeGroupLife(g);
                 }
                 else {
-                    this.restoreOpponentLife(x, y);
+                    this._restoreOpponentLife(x, y);
                     groupLifeBackup.forEach(b => {this.groupLife[b.group] = b.life});
                     return false;
                 } 
             }
-            else this.joinGroup(this.stoneGroup[x][y], g);
+            else this._joinGroup(this.stoneGroup[x][y], g);
         }
         if (groups.length === 0) {
             if (life > 0) {
@@ -153,19 +135,36 @@ function Game() {
                 this.groupTop += 1;
             }
             else {
-                this.restoreOpponentLife(x, y);
+                this._restoreOpponentLife(x, y);
                 return false;
             }
         }
         return true;
     }
 
+    this.refreshCanvas = () => {
+        if (!this.canvas) return;
+        let ctx = this.canvas.getContext('2d');
+        let stone = {'b': this.bs, 'w': this.ws};
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        for (let i = 0; i < 19; ++i) {
+            for (let j = 0; j < 19; ++j) {
+                let s = this.currentBoard[i][j];
+                if (s === '_') continue;
+                let x = i * 0.052 * this.size + 0.009 * this.size;
+                let y = j * 0.052 * this.size + 0.009 * this.size;
+                ctx.drawImage(stone[s], x , y, this.size / 21, this.size / 21);
+            }
+        }
+    }
+
     this.playMove = (x, y) => {
         if (x < 0 || y < 0 || x > 18 || y > 18) return false;
         if (this.currentBoard[x][y] !== '_') return false;
-        if (!this.validKO(x, y)) return false;
-        let numCaptures = this.performCapture(x, y);
-        if (!this.validLife(x, y)) return false;
+        if (this._KO(x, y)) return false;
+        let numCaptures = this._performCapture(x, y);
+        let valid = this._addStone(x, y);
+        if (!valid) return false;
 
         this.moves.push({
             side: this.current,
@@ -194,6 +193,7 @@ function Game() {
             y = Math.round((y - 0.031 * size) / (0.052 * size));
             this.playMove(x, y);
         }
+        this.refreshCanvas();
     }
 }
 
