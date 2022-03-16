@@ -6,7 +6,7 @@ export function get2DArray(size, filler=0) {
 }
 
 export function convertCoordinate(x, y) {
-  let s = 'ABCDEFGHIJKLMNOPQRST'
+  let s = 'ABCDEFGHJKLMNOPQRST'
   return s.charAt(x) + (19 - y).toString();
 }
 

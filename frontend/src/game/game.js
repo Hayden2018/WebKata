@@ -12,14 +12,14 @@ function Game() {
     this.ws = whiteStone;
 
     this.komi = 6.5;
-    this.rules = 'Japanese';
-    this.current = 'b';
+    this.rules = 'japanese';
+    this.current = 'B';
     this.currentBoard = get2DArray(19, '_');
     this.stoneGroup = get2DArray(19, -1);
     this.groupLife = {};
     this.groupTop = 0;
     this.moves = [];
-    this.captures = {'b': 0, 'w': 0};
+    this.captures = {'B': 0, 'W': 0};
 
     this._KO = (x, y) => {
         let numMove = this.moves.length;
@@ -45,7 +45,7 @@ function Game() {
     }
 
     this._performCapture = (x, y) => {
-        let opponent = (this.current === 'b') ? 'w' : 'b';
+        let opponent = (this.current === 'B') ? 'W' : 'B';
         let groups = new Set();
         let captures = 0;
         if (x !== 0 && this.currentBoard[x-1][y] === opponent) groups.add(this.stoneGroup[x-1][y]);
@@ -86,7 +86,7 @@ function Game() {
     }
 
     this._restoreOpponentLife = (x, y) => {
-        let opponent = (this.current === 'b') ? 'w' : 'b';
+        let opponent = (this.current === 'B') ? 'W' : 'B';
         if (x !== 0 && this.currentBoard[x-1][y] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x-1][y]);
         if (x !== 18 && this.currentBoard[x+1][y] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x+1][y]);
         if (y !== 0 && this.currentBoard[x][y-1] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x][y-1]);
@@ -142,10 +142,23 @@ function Game() {
         return true;
     }
 
+    this._canvasClick = evt => {
+        let rect = this.canvas.getBoundingClientRect();
+        let x = evt.clientX - rect.left;
+        let y = evt.clientY - rect.top;
+        x = Math.round((x - 0.031 * this.size) / (0.052 * this.size));
+        y = Math.round((y - 0.031 * this.size) / (0.052 * this.size));
+        this.playMove(x, y, true);
+    }
+
+    this.bindMoveHandler = handler => {
+        this._moveHandler = handler;
+    }
+
     this.refreshCanvas = () => {
         if (!this.canvas) return;
         let ctx = this.canvas.getContext('2d');
-        let stone = {'b': this.bs, 'w': this.ws};
+        let stone = {'B': this.bs, 'W': this.ws};
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         for (let i = 0; i < 19; ++i) {
             for (let j = 0; j < 19; ++j) {
@@ -158,7 +171,7 @@ function Game() {
         }
     }
 
-    this.playMove = (x, y) => {
+    this.playMove = (x, y, fromUI=false) => {
         if (x < 0 || y < 0 || x > 18 || y > 18) return false;
         if (this.currentBoard[x][y] !== '_') return false;
         if (this._KO(x, y)) return false;
@@ -170,11 +183,14 @@ function Game() {
             side: this.current,
             position: convertCoordinate(x, y),
             captures: numCaptures,
-            boardState: deepCopy(this.currentBoard)
+            boardState: deepCopy(this.currentBoard),
+            groupState: deepCopy(this.stoneGroup),
+            lifeState: deepCopy(this.groupLife)
         });
 
         this.refreshCanvas();
-        this.current = (this.current === 'b') ? 'w' : 'b'; 
+        this.current = (this.current === 'B') ? 'W' : 'B';
+        if (fromUI) this._moveHandler(this, x, y);
         return true;
     }
 
@@ -185,15 +201,16 @@ function Game() {
         this.canvas = c;
         c.style.background = 'url("/image/Blank_Go_board.svg")';
         c.style.backgroundSize = 'contain';
-        c.onclick = evt => {
-            let rect = c.getBoundingClientRect();
-            let x = evt.clientX - rect.left;
-            let y = evt.clientY - rect.top;
-            x = Math.round((x - 0.031 * size) / (0.052 * size));
-            y = Math.round((y - 0.031 * size) / (0.052 * size));
-            this.playMove(x, y);
-        }
+        c.onclick = this._canvasClick;
         this.refreshCanvas();
+    }
+
+    this.pauseInput = () => {
+        this.canvas.onclick = null;
+    }
+
+    this.resumeInput = () => {
+        this.canvas.onclick = this._canvasClick;
     }
 }
 

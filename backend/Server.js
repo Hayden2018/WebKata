@@ -1,19 +1,86 @@
 const process = require('process')
+const EventEmitter = require('events')
 const { execFile } = require('child_process')
+const { v4: generateID } = require('uuid')
+
+const { Game } = require('./game/backend-game.js')
+const { convertPosition, getKataQuery } = require('./game/backend-utils.js')
 
 process.chdir('./katago-v1.10.0')
-var kata12900 = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b15c192-12200.txt.gz'])
 
+var Emitter = new EventEmitter()
+var Engine = {}
+var ResultBuffer = ''
 
+Engine['4D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b10c128-11500.txt.gz'])
+Engine['6D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b15c192-12200.txt.gz'])
+Engine['8D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b20c256-12900.bin.gz'])
+
+for (const e in Engine) {
+  
+  Engine[e].stdout.on('data', data => {
+    try {
+      let result = JSON.parse(ResultBuffer + data)
+      let id = result.id
+      ResultBuffer = ''
+      Emitter.emit(id, result)
+    }
+    catch (error) {
+      ResultBuffer += data
+    }
+  })
+  
+}
+
+Engine['5D'] = Engine['4D']
+Engine['7D'] = Engine['6D']
+Engine['9D'] = Engine['8D']
+
+var AllGames = {}
 
 const express = require('express')
 const app = express()
-const port = 3000
+const port = 3002
 
-app.get('/', (req, res) => {
-  res.send('Hello World!')
+app.use(express.json())
+
+app.post('/api/create', (req, res) => {
+  try {
+    let id = generateID()
+    let { player, rules, difficulty, komi } = req.body
+    AllGames[id] = new Game(player, komi, rules, difficulty)
+    res.status(200).json({
+      gid: id
+    })
+  }
+  catch (error) {
+    console.log(error)
+    res.status(400).send('Error')
+  }
 })
 
-app.listen(port, () => {
-  console.log(`Example app listening on port ${port}`)
+app.post('/api/move', (req, res) => {
+  try {
+    let { gid, x, y } = req.body
+    let game = AllGames[gid]
+    let valid = game.playMove(x, y)
+    if (!valid) throw Error
+
+    let qid = generateID()
+    let query = getKataQuery(qid, game)
+    Emitter.once(qid, result => {
+      let topMove = result.moveInfos[0]
+      let [x, y] = convertPosition(topMove.move)
+      game.playMove(x, y)
+      res.status(200).json({x: x, y: y})
+    })
+    Engine[game.difficulty].stdin.write(query)
+  }
+  catch (error) {
+    console.log(error)
+    res.status(400).send('Error')
+  }
 })
+
+app.listen(port, () => console.log(`Server listening on port ${port}`))
+
