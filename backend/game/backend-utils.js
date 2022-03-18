@@ -7,7 +7,7 @@ function get2DArray(size, filler=0) {
 
 function convertCoordinate(x, y) {
   let s = 'ABCDEFGHJKLMNOPQRST'
-  return s.charAt(x) + (19 - y).toString();
+  return s.charAt(x) + (19 - y).toString()
 }
 
 function convertPosition(pos) {
@@ -18,11 +18,11 @@ function convertPosition(pos) {
 }
 
 function deepCopy(o) {
-  return JSON.parse(JSON.stringify(o));
+  return JSON.parse(JSON.stringify(o))
 }
 
 function getKataQuery(qid, game) {
-  let dan = parseInt(game.difficulty.charAt(0))
+  let visitMap = {'1D': 1, '2D': 1, '3D': 20, '4D': 1, '5D': 20, '6D': 1, '7D': 20, '8D': 10, '9D': 100}
   let query = {
     id: qid,
     rules: game.rules,
@@ -32,7 +32,7 @@ function getKataQuery(qid, game) {
     komi: game.komi,
     boardXSize: 19,
     boardYSize: 19,
-    maxVists: (dan % 2 === 0) ? 1 : 20
+    maxVisits: visitMap[game.difficulty]
   }
   return JSON.stringify(query) + '\n'
 }

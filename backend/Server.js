@@ -6,11 +6,16 @@ const { v4: generateID } = require('uuid')
 const { Game } = require('./game/backend-game.js')
 const { convertPosition, getKataQuery } = require('./game/backend-utils.js')
 
-process.chdir('./katago-v1.10.0')
-
 var Emitter = new EventEmitter()
 var Engine = {}
-var ResultBuffer = ''
+var ResultBuffer = {'1D': '', '2D': '', '4D': '', '6D': '', '8D': ''}
+
+process.chdir('./katago-v1.10.0-eigen')
+
+Engine['1D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b6c96-9000.txt.gz'])
+Engine['2D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b6c96-10000.txt.gz'])
+
+process.chdir('../katago-v1.10.0')
 
 Engine['4D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b10c128-11500.txt.gz'])
 Engine['6D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b15c192-12200.txt.gz'])
@@ -20,13 +25,13 @@ for (const e in Engine) {
   
   Engine[e].stdout.on('data', data => {
     try {
-      let result = JSON.parse(ResultBuffer + data)
+      let result = JSON.parse(ResultBuffer[e] + data)
       let id = result.id
-      ResultBuffer = ''
+      ResultBuffer[e] = ''
       Emitter.emit(id, result)
     }
     catch (error) {
-      ResultBuffer += data
+      ResultBuffer[e] += data
     }
   })
   

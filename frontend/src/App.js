@@ -4,21 +4,26 @@ import { useEffect } from 'react'
 import styled from 'styled-components'
 import API from './API.js'
 
-const BoardSection = styled.div`
-  padding: 15px 0px;
-  background-color: #f9f9f9;
-`
+import undoIcon from './image/undo-icon.svg'
+import addIcon from './image/add-icon.svg'
+import menuIcon from './image/menu-icon.svg'
+import settingIcon from './image/setting-icon.svg'
 
 const TopSection = styled.div`
   height: 50px;
 `
 
+const BoardSection = styled.div`
+  padding: 15px 0px;
+  background-color: #f5f5f5;
+`
+
 const Button = styled.div`
   line-height: ${p => p.height|| '40px'};
-  width: ${p => p.height|| '160px'};
+  width: ${p => p.width|| '160px'};
   margin: ${p => p.margin|| '10px'};
   font-size: ${p => p.fontSize || '17px'};
-  color: ${p => p.color || '#282828'};
+  color: ${p => p.color || '#303030'};
   background: ${p => p.background || 'white'};
 
   border-radius: 8px;
@@ -37,6 +42,22 @@ const Button = styled.div`
   }
 `
 
+const MenuSection = styled.div`
+  max-width: 620px;
+  margin: auto;
+  margin-top: 8px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+`
+
+const Icon = styled.img`
+  height: 20px;
+  width: 20px;
+  vertical-align: text-bottom;
+  margin-right: 8px;
+`
+
 function App() {
 
   useEffect(() => {
@@ -46,7 +67,7 @@ function App() {
     g.pauseInput();
     
     (async () => {
-      let { gid } = await API.createGame('B', g.rules, '9D', g.komi);
+      let { gid } = await API.createGame('B', g.rules, '7D', g.komi);
 
       async function engineMove(game, x, y) {
         game.pauseInput();
@@ -70,6 +91,21 @@ function App() {
         <canvas id='board'/>
         <Button margin='15px auto 0px'>Pass</Button>
       </BoardSection>
+      <MenuSection>
+        <Button height='48px' width='40%' fontSize='18px' margin='10px'>
+          <Icon src={undoIcon}/>Undo
+        </Button>
+        <Button height='48px' width='40%' fontSize='18px' margin='10px'>
+          <Icon src={addIcon}/>New Game
+        </Button>
+        <Button height='48px' width='40%' fontSize='18px' margin='10px'>
+          <Icon src={menuIcon}/>Records
+        </Button>
+        <Button height='48px' width='40%' fontSize='18px' margin='10px'>
+          <Icon src={settingIcon}/>Setting
+        </Button>
+      </MenuSection>
+      
     </div>
   );
 }
