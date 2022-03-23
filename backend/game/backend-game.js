@@ -156,6 +156,25 @@ function Game(p, komi, rules, difficulty) {
     this.current = (this.current === 'B') ? 'W' : 'B';
     return true;
   }
+
+  this.undo = (step = 2) => {
+    let length = this.moves.length;
+    if (length < step) return false;
+    if (length === step) {
+      this.moves = [];
+      this.currentBoard = get2DArray(19, '_');
+      this.stoneGroup = get2DArray(19, -1);
+      this.groupLife = {};
+    }
+    else {
+      this.moves = this.moves.slice(0, length - step);
+      let last = this.moves[this.moves.length - 1];
+      this.currentBoard = deepCopy(last.boardState);
+      this.stoneGroup = deepCopy(last.groupState);
+      this.groupLife = deepCopy(last.lifeState);
+    }
+    return true;
+  }
 }
 
 module.exports = { Game }

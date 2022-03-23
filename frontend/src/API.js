@@ -25,6 +25,28 @@ const API = {
       })
     })
     return await response.json();
+  },
+
+  deleteGame: async (gid) => {
+    let response = await fetch('/api/delete', {
+      method: 'POST',
+      headers: new Headers({'Content-Type': 'application/json'}),
+      body: JSON.stringify({
+        gid: gid
+      })
+    })
+    return await response.json();
+  },
+
+  undoMove: async (gid) => {
+    let response = await fetch('/api/undo', {
+      method: 'POST',
+      headers: new Headers({'Content-Type': 'application/json'}),
+      body: JSON.stringify({
+        gid: gid
+      })
+    })
+    return await response.json();
   }
   
 }

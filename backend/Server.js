@@ -21,8 +21,7 @@ Engine['4D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_exampl
 Engine['6D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b15c192-12200.txt.gz'])
 Engine['8D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b20c256-12900.bin.gz'])
 
-for (const e in Engine) {
-  
+for (const e in Engine) { 
   Engine[e].stdout.on('data', data => {
     try {
       let result = JSON.parse(ResultBuffer[e] + data)
@@ -34,7 +33,6 @@ for (const e in Engine) {
       ResultBuffer[e] += data
     }
   })
-  
 }
 
 Engine['5D'] = Engine['4D']
@@ -68,9 +66,12 @@ app.post('/api/move', (req, res) => {
   try {
     let { gid, x, y } = req.body
     let game = AllGames[gid]
-    let valid = game.playMove(x, y)
-    if (!valid) throw Error
 
+    if (x !== -1) {
+      let valid = game.playMove(x, y)
+      if (!valid) throw Error
+    }
+    
     let qid = generateID()
     let query = getKataQuery(qid, game)
     Emitter.once(qid, result => {
@@ -80,6 +81,34 @@ app.post('/api/move', (req, res) => {
       res.status(200).json({x: x, y: y})
     })
     Engine[game.difficulty].stdin.write(query)
+  }
+  catch (error) {
+    console.log(error)
+    res.status(400).send('Error')
+  }
+})
+
+app.post('/api/delete', (req, res) => {
+  try {
+    let { gid } = req.body
+    delete AllGames[gid]
+    res.status(200).json({
+      success: true
+    })
+  }
+  catch (error) {
+    console.log(error)
+    res.status(400).send('Error')
+  }
+})
+
+app.post('/api/undo', (req, res) => {
+  try {
+    let { gid } = req.body
+    AllGames[gid].undo(2)
+    res.status(200).json({
+      success: true
+    })
   }
   catch (error) {
     console.log(error)

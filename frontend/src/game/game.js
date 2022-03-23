@@ -2,7 +2,7 @@ import bs from '../image/black_stone.png'
 import ws from '../image/white_stone.png'
 import { get2DArray, convertCoordinate, deepCopy } from './utils.js' 
 
-function Game() {
+function Game(komi=6.5, handicap=0, rules='japanese') {
 
     let blackStone = new Image();
     let whiteStone = new Image();
@@ -11,8 +11,9 @@ function Game() {
     this.bs = blackStone;
     this.ws = whiteStone;
 
-    this.komi = 6.5;
-    this.rules = 'japanese';
+    this.komi = komi;
+    this.handicap = handicap;
+    this.rules = rules;
     this.current = 'B';
     this.currentBoard = get2DArray(19, '_');
     this.stoneGroup = get2DArray(19, -1);
@@ -127,6 +128,7 @@ function Game() {
             }
             else this._joinGroup(this.stoneGroup[x][y], g);
         }
+        
         if (groups.length === 0) {
             if (life > 0) {
                 this.currentBoard[x][y] = this.current;
@@ -191,6 +193,26 @@ function Game() {
         this.refreshCanvas();
         this.current = (this.current === 'B') ? 'W' : 'B';
         if (fromUI) this._moveHandler(this, x, y);
+        return true;
+    }
+
+    this.undo = (step = 2) => {
+        let length = this.moves.length;
+        if (length < step) return false;
+        if (length === step) {
+            this.moves = [];
+            this.currentBoard = get2DArray(19, '_');
+            this.stoneGroup = get2DArray(19, -1);
+            this.groupLife = {};
+        }
+        else {
+            this.moves = this.moves.slice(0, length - step);
+            let last = this.moves[this.moves.length - 1];
+            this.currentBoard = deepCopy(last.boardState);
+            this.stoneGroup = deepCopy(last.groupState);
+            this.groupLife = deepCopy(last.lifeState);
+        }
+        this.refreshCanvas();
         return true;
     }
 

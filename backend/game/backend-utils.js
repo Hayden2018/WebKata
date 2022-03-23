@@ -22,7 +22,7 @@ function deepCopy(o) {
 }
 
 function getKataQuery(qid, game) {
-  let visitMap = {'1D': 1, '2D': 1, '3D': 20, '4D': 1, '5D': 20, '6D': 1, '7D': 20, '8D': 10, '9D': 100}
+  let visitMap = {'1D': 2, '2D': 2, '3D': 30, '4D': 2, '5D': 30, '6D': 2, '7D': 30, '8D': 10, '9D': 100}
   let query = {
     id: qid,
     rules: game.rules,
