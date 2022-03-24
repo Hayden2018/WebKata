@@ -78,7 +78,7 @@ app.post('/api/move', (req, res) => {
       let topMove = result.moveInfos[0]
       let [x, y] = convertPosition(topMove.move)
       game.playMove(x, y)
-      res.status(200).json({x: x, y: y})
+      setTimeout(() => res.status(200).json({x: x, y: y}), 200)
     })
     Engine[game.difficulty].stdin.write(query)
   }

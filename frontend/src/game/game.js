@@ -10,6 +10,8 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
     whiteStone.src = ws;
     this.bs = blackStone;
     this.ws = whiteStone;
+    this.moveSound = new Audio('/audio/stone.wav');
+    this.passSound = new Audio('/audio/pass.mp3');
 
     this.komi = komi;
     this.handicap = handicap;
@@ -173,7 +175,7 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
         }
     }
 
-    this.playMove = (x, y, fromUI=false) => {
+    this.playMove = (x, y, fromUI = false) => {
         if (x < 0 || y < 0 || x > 18 || y > 18) return false;
         if (this.currentBoard[x][y] !== '_') return false;
         if (this._KO(x, y)) return false;
@@ -189,7 +191,8 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
             groupState: deepCopy(this.stoneGroup),
             lifeState: deepCopy(this.groupLife)
         });
-
+        
+        this.moveSound.play();
         this.refreshCanvas();
         this.current = (this.current === 'B') ? 'W' : 'B';
         if (fromUI) this._moveHandler(this, x, y);
