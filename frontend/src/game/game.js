@@ -1,6 +1,6 @@
 import bs from '../image/black_stone.png'
 import ws from '../image/white_stone.png'
-import { get2DArray, convertCoordinate, deepCopy } from './utils.js' 
+import { get2DArray, convertCoordinate, deepCopy, convertPosition } from './utils.js' 
 
 function Game(komi=6.5, handicap=0, rules='japanese') {
 
@@ -173,6 +173,14 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
                 ctx.drawImage(stone[s], x , y, this.size / 21, this.size / 21);
             }
         }
+        let length = this.moves.length;
+        if (length) {
+            let [lx, ly] = convertPosition(this.moves[length - 1].position);
+            lx = lx * 0.052 * this.size + 0.022 * this.size;
+            ly = ly * 0.052 * this.size + 0.022 * this.size;
+            ctx.fillRect(lx, ly, 0.022 * this.size, 0.022 * this.size);
+        }
+        
     }
 
     this.playMove = (x, y, fromUI = false) => {
@@ -191,7 +199,7 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
             groupState: deepCopy(this.stoneGroup),
             lifeState: deepCopy(this.groupLife)
         });
-        
+
         this.moveSound.play();
         this.refreshCanvas();
         this.current = (this.current === 'B') ? 'W' : 'B';
@@ -219,9 +227,10 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
         return true;
     }
 
-    this.mountCanvas = (c, size=800) => {
+    this.mountCanvas = (c, size = 800) => {
         c.height = size;
         c.width = size;
+        c.getContext('2d').fillStyle = '#20c820';
         this.size = size;
         this.canvas = c;
         c.style.background = 'url("/image/Blank_Go_board.svg")';

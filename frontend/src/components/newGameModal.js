@@ -90,7 +90,7 @@ function NewGameModal({setShow, createGame}) {
     blackName: 'Player',
     blackDan: '2D',
     white: 'ai',
-    whiteName: 'Player',
+    whiteName: 'AI (2D)',
     whiteDan: '2D',
     komi: 6.5,
     handicap: 0,
@@ -98,13 +98,13 @@ function NewGameModal({setShow, createGame}) {
   })
 
   useEffect(() => {
-    if (config.black === 'ai') setConfig({...config, white: 'player', whiteName: 'Player', blackDan: '2D'});
-    else setConfig({...config, white: 'ai', whiteDan: '2D', blackName: 'Player'});
+    if (config.black === 'ai') setConfig({...config, white: 'player', whiteName: 'Player', blackName: `AI (${config.blackDan})`});
+    else setConfig({...config, white: 'ai', whiteName: `AI (${config.whiteDan})`, blackName: 'Player'});
   }, [config.black])
 
   useEffect(() => {
-    if (config.white === 'ai') setConfig({...config, black: 'player', blackName: 'Player', whiteDan: '2D'});
-    else setConfig({...config, black: 'ai', blackDan: '2D', whiteName: 'Player'});
+    if (config.white === 'ai') setConfig({...config, black: 'player', blackName: 'Player', whiteName: `AI (${config.whiteDan})`});
+    else setConfig({...config, black: 'ai', blackName: `AI (${config.blackDan})`, whiteName: 'Player'});
   }, [config.white])
 
   function handleCreate() {
@@ -120,7 +120,7 @@ function NewGameModal({setShow, createGame}) {
           <Stone src={blackStone}/>Black
           {
             config.black === 'ai' ?
-            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v})}  options={levels} initial={1}/> :
+            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v, blackName: `AI (${v})`})}  options={levels} initial={1}/> :
             <LineInput width='150px' defaultValue={config.blackName} onChange={e => setConfig({...config, blackName: e.target.value})} margin='35px 0px'/>
           }
           <DropDown width='170px'  onChange={v => setConfig({...config, black: v})} options={roles} initial={config.black === 'ai' ? roles[1] : roles[0]}/>
@@ -129,7 +129,7 @@ function NewGameModal({setShow, createGame}) {
           <Stone src={whiteStone}/>White
           {
             config.white === 'ai' ?
-            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v})}  options={levels} initial={1}/> :
+            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v, whiteName: `AI (${v})`})}  options={levels} initial={1}/> :
             <LineInput width='150px' defaultValue={config.whiteName} onChange={e => setConfig({...config, whiteName: e.target.value})} margin='35px 0px'/>
           }
           <DropDown width='170px' onChange={v => setConfig({...config, white: v})}  options={roles} initial={config.white === 'ai' ? roles[1] : roles[0]}/>

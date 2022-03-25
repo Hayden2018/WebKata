@@ -10,6 +10,13 @@ export function convertCoordinate(x, y) {
   return s.charAt(x) + (19 - y).toString();
 }
 
+export function convertPosition(pos) {
+  let s = 'ABCDEFGHJKLMNOPQRST'
+  let x = s.indexOf(pos.charAt(0))
+  let y = 19 - parseInt(pos.slice(1))
+  return [x, y]
+}
+
 export function deepCopy(o) {
   return JSON.parse(JSON.stringify(o));
 }

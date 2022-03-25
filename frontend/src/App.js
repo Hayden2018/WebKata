@@ -9,12 +9,61 @@ import addIcon from './image/add-icon.svg'
 import menuIcon from './image/menu-icon.svg'
 import settingIcon from './image/setting-icon.svg'
 
+import bs from './image/black_stone.png'
+import ws from './image/white_stone.png'
+
 import { Button } from './components/uiComponent'
 
 import NewGameModal from './components/newGameModal'
+import { convertCoordinate } from './game/utils'
 
 const TopSection = styled.div`
+  max-width: 640px;
+  margin: auto;
+  text-align: center;
+  line-height: 60px;
+  font-size: 28px;
+  font-weight: bold;
+`
+
+const TopLeft = styled.div`
+  float: left;
   height: 60px;
+  width: fit-content;
+  font-size: 14px;
+  text-align: left;
+`
+
+const TopRight = styled.div`
+  float: right;
+  height: 60px;
+  width: fit-content;
+  text-align: right;
+`
+
+const Side = styled.div`
+  display: inline-block;
+  height: 60px;
+  width: 160px;
+  line-height: 25px;
+  font-size: 18px;
+
+  & div:first-child {
+    margin-top: 5px;
+    color: #181818;
+  }
+
+  & div:last-child {
+    margin-bottom: 5px;
+    color: #808080;
+  }
+`
+
+const Stone = styled.img`
+  vertical-align: top;
+  height: 36px;
+  width: 36px;
+  margin: 12px 9px;
 `
 
 const BoardSection = styled.div`
@@ -45,11 +94,31 @@ var player = null;
 function App() {
 
   const [newGame, setNewGame] = useState(false);
+  const [title, setTitle] = useState('New Game');
+  const [bmove, setBmove] = useState('');
+  const [wmove, setWmove] = useState('');
+  const [bplayer, setBplayer] = useState('...');
+  const [wplayer, setWplayer] = useState('...');
+
+  function moveUpdate(side, x, y) {
+    if (side === 'B') {
+      setBmove('');
+      setWmove(convertCoordinate(x, y));
+      setTitle('Black Turn');
+    }
+    else {
+      setWmove('');
+      setBmove(convertCoordinate(x, y));
+      setTitle('White Turn');
+    }
+  }
 
   async function engineMove(g, x, y) {
     g.pauseInput();
+    moveUpdate(g.current, x, y);
     let { x: ex, y: ey } = await API.playMove(cid, x, y);
     g.playMove(ex, ey);
+    moveUpdate(g.current, ex, ey);
     g.resumeInput();
   }
 
@@ -64,6 +133,9 @@ function App() {
     game.mountCanvas(c,  window.innerWidth < 800 ? 540 : 620);
     game.bindMoveHandler(engineMove);
     game.pauseInput();
+
+    setBplayer(cfg.blackName);
+    setWplayer(cfg.whiteName);
 
     let { gid } = await API.createGame(human, cfg.rules, difficulty, cfg.komi);
     player = human;
@@ -94,7 +166,21 @@ function App() {
   return (
     <div>
       <TopSection>
-
+        <TopLeft>
+          <Stone src={bs}/>
+          <Side>
+            <div>Black {bmove && `- ${bmove}`}</div>
+            <div>{bplayer}</div>
+          </Side>
+        </TopLeft>
+        {title}
+        <TopRight>
+          <Side>
+            <div>{wmove && `${wmove} -`} White</div>
+            <div>{wplayer}</div>
+          </Side>
+          <Stone src={ws}/>
+        </TopRight>
       </TopSection>
       <BoardSection>
         <canvas id='board'/>
