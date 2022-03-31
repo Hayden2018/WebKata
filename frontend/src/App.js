@@ -44,9 +44,9 @@ const TopRight = styled.div`
 const Side = styled.div`
   display: inline-block;
   height: 60px;
-  width: 160px;
+  width: 170px;
   line-height: 25px;
-  font-size: 18px;
+  font-size: 17px;
 
   & div:first-child {
     margin-top: 5px;
@@ -100,26 +100,60 @@ function App() {
   const [bplayer, setBplayer] = useState('...');
   const [wplayer, setWplayer] = useState('...');
 
-  function moveUpdate(side, x, y) {
+  function moveUpdate(side, x, y, pass) {
     if (side === 'B') {
       setBmove('');
-      setWmove(convertCoordinate(x, y));
+      if (pass) setWmove('Pass');
+      else setWmove(convertCoordinate(x, y));
       setTitle('Black Turn');
     }
     else {
       setWmove('');
-      setBmove(convertCoordinate(x, y));
+      if (pass) setBmove('Pass');
+      else setBmove(convertCoordinate(x, y));
       setTitle('White Turn');
     }
+  }
+
+  function showScore(scores) {
+    setBmove(scores['B'] + ' points');
+    setWmove(scores['W'] + ' points');
+    if (scores['B'] > scores['W']) setTitle('Black Wins');
+    if (scores['B'] < scores['W']) setTitle('White Wins');
+    if (scores['B'] === scores['W']) setTitle('Deaw');
   }
 
   async function engineMove(g, x, y) {
     g.pauseInput();
     moveUpdate(g.current, x, y);
-    let { x: ex, y: ey } = await API.playMove(cid, x, y);
-    g.playMove(ex, ey);
-    moveUpdate(g.current, ex, ey);
+    let { x: ex, y: ey, pass: pass } = await API.playMove(cid, x, y);
+    if (pass) game.pass();
+    else game.playMove(ex, ey);
+    moveUpdate(g.current, ex, ey, pass);
     g.resumeInput();
+  }
+
+  async function playerPass() {
+    if (player === game?.current) {
+      let end = game.pass();
+      game.pauseInput();
+      if (end) {
+        let scores = await game.endGame();
+        showScore(scores);
+        return;
+      }
+      moveUpdate(game.current, 0, 0, true);
+      let { x: ex, y: ey, pass: pass } = await API.playMove(cid, 0, 0, true);
+      if (pass) {
+        game.pass();
+        let scores = await game.endGame();
+        showScore(scores);
+        return;
+      }
+      else game.playMove(ex, ey);
+      moveUpdate(game.current, ex, ey, pass);
+      game.resumeInput();
+    }
   }
 
   async function createGame(cfg) {
@@ -136,12 +170,15 @@ function App() {
 
     setBplayer(cfg.blackName);
     setWplayer(cfg.whiteName);
+    setBmove('');
+    setWmove('');
+    setTitle('Black Turn');
 
     let { gid } = await API.createGame(human, cfg.rules, difficulty, cfg.komi);
     player = human;
     cid = gid;
     if (human === 'W') {
-      let { x, y } = await API.playMove(cid, -1, -1);
+      let { x, y } = await API.playMove(cid, -1, 0);
       game.playMove(x, y);
     }
 
@@ -154,6 +191,7 @@ function App() {
       if (valid) API.undoMove(cid);
     }
   }
+
 
   useEffect(() => {
     let c = document.getElementById('board');
@@ -184,7 +222,7 @@ function App() {
       </TopSection>
       <BoardSection>
         <canvas id='board'/>
-        <Button margin='15px auto 0px'>Pass</Button>
+        <Button margin='15px auto 0px' onClick={playerPass}>Pass</Button>
       </BoardSection>
       <MenuSection>
         <Button height='48px' width='40%' fontSize='18px' margin='10px' onClick={undoMove}>

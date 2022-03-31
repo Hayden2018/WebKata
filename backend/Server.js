@@ -2,6 +2,7 @@ const process = require('process')
 const EventEmitter = require('events')
 const { execFile } = require('child_process')
 const { v4: generateID } = require('uuid')
+const deadstones = require('@sabaki/deadstones')
 
 const { Game } = require('./game/backend-game.js')
 const { convertPosition, getKataQuery } = require('./game/backend-utils.js')
@@ -35,6 +36,7 @@ for (const e in Engine) {
   })
 }
 
+Engine['3D'] = Engine['2D']
 Engine['5D'] = Engine['4D']
 Engine['7D'] = Engine['6D']
 Engine['9D'] = Engine['8D']
@@ -64,21 +66,25 @@ app.post('/api/create', (req, res) => {
 
 app.post('/api/move', (req, res) => {
   try {
-    let { gid, x, y } = req.body
+    let { gid, x, y, pass } = req.body
     let game = AllGames[gid]
 
-    if (x !== -1) {
-      let valid = game.playMove(x, y)
-      if (!valid) throw Error
-    }
+    if (pass) game.pass()
+    else game.playMove(x, y)
     
     let qid = generateID()
     let query = getKataQuery(qid, game)
     Emitter.once(qid, result => {
       let topMove = result.moveInfos[0]
-      let [x, y] = convertPosition(topMove.move)
-      game.playMove(x, y)
-      setTimeout(() => res.status(200).json({x: x, y: y}), 200)
+      if (topMove.move === 'pass') {
+        game.pass()
+        setTimeout(() => res.status(200).json({x: 0, y: 0, pass: true}), 180)
+      }
+      else {
+        let [x, y] = convertPosition(topMove.move)
+        game.playMove(x, y)
+        setTimeout(() => res.status(200).json({x: x, y: y, pass: false}), 180)
+      }
     })
     Engine[game.difficulty].stdin.write(query)
   }
@@ -108,6 +114,20 @@ app.post('/api/undo', (req, res) => {
     AllGames[gid].undo(2)
     res.status(200).json({
       success: true
+    })
+  }
+  catch (error) {
+    console.log(error)
+    res.status(400).send('Error')
+  }
+})
+
+app.post('/api/deadstones', async (req, res) => {
+  try {
+    let { board } = req.body
+    let vertices = await deadstones.guess(board, {finished: true, iterations: 200})
+    res.status(200).json({
+      vertices: vertices
     })
   }
   catch (error) {

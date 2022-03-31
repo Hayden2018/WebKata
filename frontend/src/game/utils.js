@@ -17,6 +17,11 @@ export function convertPosition(pos) {
   return [x, y]
 }
 
+export function convertBoardNumeric(board) {
+  let map = {'B': 1, 'W': -1, '_': 0};
+  return board.map(row => row.map(p => map[p]));
+}
+
 export function deepCopy(o) {
   return JSON.parse(JSON.stringify(o));
 }

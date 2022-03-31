@@ -1,8 +1,11 @@
 import bs from '../image/black_stone.png'
 import ws from '../image/white_stone.png'
-import { get2DArray, convertCoordinate, deepCopy, convertPosition } from './utils.js' 
+import { get2DArray, convertCoordinate, deepCopy, convertPosition, convertBoardNumeric } from './utils.js'
 
-function Game(komi=6.5, handicap=0, rules='japanese') {
+import influence from '@sabaki/influence'
+import API from '../API';
+
+export default function Game(komi=6.5, handicap=0, rules='japanese') {
 
     let blackStone = new Image();
     let whiteStone = new Image();
@@ -174,13 +177,12 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
             }
         }
         let length = this.moves.length;
-        if (length) {
+        if (length && this.moves[length - 1].position !== 'pass') {
             let [lx, ly] = convertPosition(this.moves[length - 1].position);
             lx = lx * 0.052 * this.size + 0.022 * this.size;
             ly = ly * 0.052 * this.size + 0.022 * this.size;
             ctx.fillRect(lx, ly, 0.022 * this.size, 0.022 * this.size);
         }
-        
     }
 
     this.playMove = (x, y, fromUI = false) => {
@@ -191,10 +193,12 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
         let valid = this._addStone(x, y);
         if (!valid) return false;
 
+        this.captures[this.current] += numCaptures;
+
         this.moves.push({
             side: this.current,
             position: convertCoordinate(x, y),
-            captures: numCaptures,
+            captures: deepCopy(this.captures),
             boardState: deepCopy(this.currentBoard),
             groupState: deepCopy(this.stoneGroup),
             lifeState: deepCopy(this.groupLife)
@@ -212,6 +216,7 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
         if (length < step) return false;
         if (length === step) {
             this.moves = [];
+            this.captures = {'B': 0, 'W': 0};
             this.currentBoard = get2DArray(19, '_');
             this.stoneGroup = get2DArray(19, -1);
             this.groupLife = {};
@@ -219,6 +224,7 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
         else {
             this.moves = this.moves.slice(0, length - step);
             let last = this.moves[this.moves.length - 1];
+            this.captures = deepCopy(last.captures);
             this.currentBoard = deepCopy(last.boardState);
             this.stoneGroup = deepCopy(last.groupState);
             this.groupLife = deepCopy(last.lifeState);
@@ -246,6 +252,61 @@ function Game(komi=6.5, handicap=0, rules='japanese') {
     this.resumeInput = () => {
         this.canvas.onclick = this._canvasClick;
     }
-}
 
-export default Game;
+    this.pass = () => {
+        this.moves.push({
+            side: this.current,
+            position: 'pass',
+            captures: deepCopy(this.captures),
+            boardState: deepCopy(this.currentBoard),
+            groupState: deepCopy(this.stoneGroup),
+            lifeState: deepCopy(this.groupLife)
+        });
+
+        this.passSound.play();
+        this.refreshCanvas();
+        this.current = (this.current === 'B') ? 'W' : 'B';
+        return this.moves[this.moves.length - 2].position === 'pass';
+    }
+
+    this.endGame = async (render = true) => {
+        let board = convertBoardNumeric(this.currentBoard);
+        let { vertices } = await API.removeDead(board);
+        vertices.forEach(vertex => {
+            let [x, y] = vertex;
+            board[y][x] = 0;
+        })
+
+        let area = influence.map(board, {discrete: true, maxDistance: 7});
+        let scores = {'B': 0, 'W': this.komi};
+        let ctx = this.canvas.getContext('2d');
+        for (let i = 0; i < 19; ++i) {
+            for (let j = 0; j < 19; ++j) {
+                if (area[i][j] === 1) {
+                    scores['B'] += 1;
+                    if (render && this.currentBoard[i][j] !== 'B') {
+                        let x = i * 0.052 * this.size + 0.032 * this.size;
+                        let y = j * 0.052 * this.size + 0.032 * this.size;
+                        ctx.beginPath();
+                        ctx.fillStyle = '#181818';
+                        ctx.arc(x, y, this.size * 0.007, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+                }
+                if (area[i][j] === -1) {
+                    scores['W'] += 1;
+                    if (render && this.currentBoard[i][j] !== 'W') {
+                        let x = i * 0.052 * this.size + 0.032 * this.size;
+                        let y = j * 0.052 * this.size + 0.032 * this.size;
+                        ctx.beginPath();
+                        ctx.fillStyle = '#f5f5f5';
+                        ctx.arc(x, y, this.size * 0.007, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+                }
+            }
+        }
+
+        return scores;
+    }
+}

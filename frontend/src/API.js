@@ -14,14 +14,15 @@ const API = {
     return await response.json();
   },
 
-  playMove: async (gid, x, y) => {
+  playMove: async (gid, x, y, pass = false) => {
     let response = await fetch('/api/move', {
       method: 'POST',
       headers: new Headers({'Content-Type': 'application/json'}),
       body: JSON.stringify({
         gid: gid,
         x: x,
-        y: y
+        y: y,
+        pass: pass
       })
     })
     return await response.json();
@@ -44,6 +45,17 @@ const API = {
       headers: new Headers({'Content-Type': 'application/json'}),
       body: JSON.stringify({
         gid: gid
+      })
+    })
+    return await response.json();
+  },
+
+  removeDead: async (board) => {
+    let response = await fetch('/api/deadstones', {
+      method: 'POST',
+      headers: new Headers({'Content-Type': 'application/json'}),
+      body: JSON.stringify({
+        board: board
       })
     })
     return await response.json();
