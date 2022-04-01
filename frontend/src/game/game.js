@@ -1,6 +1,6 @@
 import bs from '../image/black_stone.png'
 import ws from '../image/white_stone.png'
-import { get2DArray, convertCoordinate, deepCopy, convertPosition, convertBoardNumeric } from './utils.js'
+import { getInitialLife, getInitialGroup, getInitialBoard, convertCoordinate, deepCopy, convertPosition, convertBoardNumeric } from './utils.js'
 
 import influence from '@sabaki/influence'
 import API from '../API';
@@ -19,11 +19,14 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
     this.komi = komi;
     this.handicap = handicap;
     this.rules = rules;
-    this.current = 'B';
-    this.currentBoard = get2DArray(19, '_');
-    this.stoneGroup = get2DArray(19, -1);
-    this.groupLife = {};
-    this.groupTop = 0;
+    this.initialBoard = getInitialBoard(handicap);
+    this.initialGroup = getInitialGroup(handicap);
+    this.initialLife = getInitialLife(handicap);
+    this.current = handicap >= 2 ? 'W' : 'B';
+    this.currentBoard = deepCopy(this.initialBoard);
+    this.stoneGroup = deepCopy(this.initialGroup);
+    this.groupLife = deepCopy(this.initialLife);
+    this.groupTop = handicap;
     this.moves = [];
     this.captures = {'B': 0, 'W': 0};
 
@@ -217,9 +220,9 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         if (length === step) {
             this.moves = [];
             this.captures = {'B': 0, 'W': 0};
-            this.currentBoard = get2DArray(19, '_');
-            this.stoneGroup = get2DArray(19, -1);
-            this.groupLife = {};
+            this.currentBoard = deepCopy(this.initialBoard);
+            this.stoneGroup = deepCopy(this.initialGroup);
+            this.groupLife = deepCopy(this.initialLife);
         }
         else {
             this.moves = this.moves.slice(0, length - step);
@@ -269,7 +272,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         return this.moves[this.moves.length - 2].position === 'pass';
     }
 
-    this.endGame = async (render = true) => {
+    this.estimateScore = async () => {
         let board = convertBoardNumeric(this.currentBoard);
         let { vertices } = await API.removeDead(board);
         vertices.forEach(vertex => {
@@ -283,8 +286,12 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         for (let i = 0; i < 19; ++i) {
             for (let j = 0; j < 19; ++j) {
                 if (area[i][j] === 1) {
-                    scores['B'] += 1;
-                    if (render && this.currentBoard[i][j] !== 'B') {
+                    if (this.rules === 'japanese') {
+                        if (this.currentBoard[i][j] === 'W') scores['B'] += 2;
+                        if (this.currentBoard[i][j] === '_') scores['B'] += 1; 
+                    }
+                    if (this.rules === 'chinese') scores['B'] += 1;
+                    if (this.currentBoard[i][j] !== 'B') {
                         let x = i * 0.052 * this.size + 0.032 * this.size;
                         let y = j * 0.052 * this.size + 0.032 * this.size;
                         ctx.beginPath();
@@ -294,8 +301,12 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
                     }
                 }
                 if (area[i][j] === -1) {
-                    scores['W'] += 1;
-                    if (render && this.currentBoard[i][j] !== 'W') {
+                    if (this.rules === 'japanese') {
+                        if (this.currentBoard[i][j] === 'B') scores['W'] += 2;
+                        if (this.currentBoard[i][j] === '_') scores['W'] += 1; 
+                    }
+                    if (this.rules === 'chinese') scores['W'] += 1;
+                    if (this.currentBoard[i][j] !== 'W') {
                         let x = i * 0.052 * this.size + 0.032 * this.size;
                         let y = j * 0.052 * this.size + 0.032 * this.size;
                         ctx.beginPath();
@@ -305,6 +316,11 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
                     }
                 }
             }
+        }
+
+        if (this.rules === 'japanese') {
+            scores['B'] += this.captures['B'];
+            scores['W'] += this.captures['W'];
         }
 
         return scores;

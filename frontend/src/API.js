@@ -1,6 +1,6 @@
 const API = {
 
-  createGame: async (player, rules, difficulty, komi) => {
+  createGame: async (player, rules, difficulty, komi, handicap) => {
     let response = await fetch('/api/create', {
       method: 'POST',
       headers: new Headers({'Content-Type': 'application/json'}),
@@ -8,6 +8,7 @@ const API = {
         player: player,
         rules: rules,
         difficulty: difficulty,
+        handicap: handicap,
         komi: komi
       })
     })

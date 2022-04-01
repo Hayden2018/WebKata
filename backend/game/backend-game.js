@@ -1,17 +1,21 @@
-const { get2DArray, convertCoordinate, deepCopy } = require('./backend-utils.js') 
+const { getInitialBoard, convertCoordinate, deepCopy, getInitialMoves, getInitialGroup, getInitialLife } = require('./backend-utils.js') 
 
-function Game(p, komi, rules, difficulty) {
+function Game(p, komi, rules, difficulty, handicap) {
 
   this.player = p;
   this.komi = komi;
   this.rules = rules;
   this.difficulty = difficulty;
 
-  this.current = 'B';
-  this.currentBoard = get2DArray(19, '_');
-  this.stoneGroup = get2DArray(19, -1);
-  this.groupLife = {};
-  this.groupTop = 0;
+  this.initialBoard = getInitialBoard(handicap);
+  this.initialGroup = getInitialGroup(handicap);
+  this.initialLife = getInitialLife(handicap);
+  this.initialMoves = getInitialMoves(handicap);
+  this.current = handicap >= 2 ? 'W' : 'B';
+  this.currentBoard = deepCopy(this.initialBoard);
+  this.stoneGroup = deepCopy(this.initialGroup);
+  this.groupLife = deepCopy(this.initialLife);
+  this.groupTop = handicap;
   this.moves = [];
   this.captures = {'B': 0, 'W': 0};
 
@@ -165,9 +169,9 @@ function Game(p, komi, rules, difficulty) {
     if (length === step) {
       this.moves = [];
       this.captures = {'B': 0, 'W': 0};
-      this.currentBoard = get2DArray(19, '_');
-      this.stoneGroup = get2DArray(19, -1);
-      this.groupLife = {};
+      this.currentBoard = deepCopy(this.initialBoard);
+      this.stoneGroup = deepCopy(this.initialGroup);
+      this.groupLife = deepCopy(this.initialLife);
     }
     else {
       this.moves = this.moves.slice(0, length - step);

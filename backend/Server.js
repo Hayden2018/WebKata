@@ -52,8 +52,8 @@ app.use(express.json())
 app.post('/api/create', (req, res) => {
   try {
     let id = generateID()
-    let { player, rules, difficulty, komi } = req.body
-    AllGames[id] = new Game(player, komi, rules, difficulty)
+    let { player, rules, difficulty, komi, handicap } = req.body
+    AllGames[id] = new Game(player, komi, rules, difficulty, handicap)
     res.status(200).json({
       gid: id
     })

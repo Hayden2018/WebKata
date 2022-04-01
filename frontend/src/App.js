@@ -138,7 +138,7 @@ function App() {
       let end = game.pass();
       game.pauseInput();
       if (end) {
-        let scores = await game.endGame();
+        let scores = await game.estimateScore();
         showScore(scores);
         return;
       }
@@ -146,7 +146,7 @@ function App() {
       let { x: ex, y: ey, pass: pass } = await API.playMove(cid, 0, 0, true);
       if (pass) {
         game.pass();
-        let scores = await game.endGame();
+        let scores = await game.estimateScore();
         showScore(scores);
         return;
       }
@@ -174,10 +174,10 @@ function App() {
     setWmove('');
     setTitle('Black Turn');
 
-    let { gid } = await API.createGame(human, cfg.rules, difficulty, cfg.komi);
+    let { gid } = await API.createGame(human, cfg.rules, difficulty, cfg.komi, cfg.handicap);
     player = human;
     cid = gid;
-    if (human === 'W') {
+    if (human !== game.current) {
       let { x, y } = await API.playMove(cid, -1, 0);
       game.playMove(x, y);
     }
@@ -191,7 +191,6 @@ function App() {
       if (valid) API.undoMove(cid);
     }
   }
-
 
   useEffect(() => {
     let c = document.getElementById('board');
