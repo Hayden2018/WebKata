@@ -10,6 +10,15 @@ const { convertPosition, getKataQuery } = require('./game/backend-utils.js')
 var Emitter = new EventEmitter()
 var Engine = {}
 var ResultBuffer = {'1D': '', '2D': '', '4D': '', '6D': '', '8D': ''}
+var QueryCache = {'1D': {}, '2D': {}, '4D': {}, '6D': {}, '8D': {}}
+
+var weightFile = {
+  '1D': './kata1-b6c96-9000.txt.gz',
+  '2D': './kata1-b6c96-10000.txt.gz',
+  '4D': './kata1-b10c128-11500.txt.gz',
+  '6D': './kata1-b15c192-12200.txt.gz',
+  '8D': './kata1-b20c256-12900.bin.gz'
+}
 
 process.chdir('./katago-v1.10.0-eigen')
 
@@ -21,6 +30,38 @@ process.chdir('../katago-v1.10.0')
 Engine['4D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b10c128-11500.txt.gz'])
 Engine['6D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b15c192-12200.txt.gz'])
 Engine['8D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b20c256-12900.bin.gz'])
+
+process.chdir('../')
+
+const exitHandle = (e) => {
+  console.log(`Engine ${e} accidentally exit, restarting...`)
+
+  if (['1D', '2D'].includes(e)) process.chdir('./katago-v1.10.0-eigen')
+  if (['4D', '6D', '8D'].includes(e)) process.chdir('./katago-v1.10.0')
+  ResultBuffer[e] = ''
+  Engine[e] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', weightFile[e]])
+  if (e === '2D') Engine['3D'] = Engine[e]
+  if (e === '4D') Engine['5D'] = Engine[e]
+  if (e === '6D') Engine['7D'] = Engine[e]
+  if (e === '8D') Engine['9D'] = Engine[e]
+  process.chdir('../')
+
+  Engine[e].stdout.on('data', data => {
+    try {
+      let result = JSON.parse(ResultBuffer[e] + data)
+      let id = result.id
+      ResultBuffer[e] = ''
+      Emitter.emit(id, result)
+    }
+    catch (error) {
+      ResultBuffer[e] += data
+    }
+  })
+
+  Engine[e].on('close', () => exitHandle(e))
+  for (const q in QueryCache[e]) Engine[e].stdin.write(QueryCache[e][q])
+
+}
 
 for (const e in Engine) { 
   Engine[e].stdout.on('data', data => {
@@ -34,12 +75,18 @@ for (const e in Engine) {
       ResultBuffer[e] += data
     }
   })
+  Engine[e].on('close', () => exitHandle(e))
 }
 
 Engine['3D'] = Engine['2D']
 Engine['5D'] = Engine['4D']
 Engine['7D'] = Engine['6D']
 Engine['9D'] = Engine['8D']
+
+QueryCache['3D'] = QueryCache['2D']
+QueryCache['5D'] = QueryCache['4D']
+QueryCache['7D'] = QueryCache['6D']
+QueryCache['9D'] = QueryCache['8D']
 
 var AllGames = {}
 
@@ -75,6 +122,7 @@ app.post('/api/move', (req, res) => {
     let qid = generateID()
     let query = getKataQuery(qid, game)
     Emitter.once(qid, result => {
+      delete QueryCache[game.difficulty][qid]
       let topMove = result.moveInfos[0]
       if (topMove.move === 'pass') {
         game.pass()
@@ -86,6 +134,7 @@ app.post('/api/move', (req, res) => {
         setTimeout(() => res.status(200).json({x: x, y: y, pass: false}), 180)
       }
     })
+    QueryCache[game.difficulty][qid] = query
     Engine[game.difficulty].stdin.write(query)
   }
   catch (error) {
