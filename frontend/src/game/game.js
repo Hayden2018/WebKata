@@ -272,12 +272,12 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         return this.moves[this.moves.length - 2].position === 'pass';
     }
 
-    this.estimateScore = async () => {
+    this._drawScore = (deadstones) => {
+        this.refreshCanvas();
         let board = convertBoardNumeric(this.currentBoard);
-        let { vertices } = await API.removeDead(board);
-        vertices.forEach(vertex => {
-            let [x, y] = vertex;
-            board[y][x] = 0;
+        deadstones.forEach(pos => {
+            let [x, y] = convertPosition(pos);
+            board[x][y] = 0;
         })
 
         let area = influence.map(board, {discrete: true, maxDistance: 7});
@@ -322,7 +322,37 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
             scores['B'] += this.captures['B'];
             scores['W'] += this.captures['W'];
         }
-
         return scores;
+    }
+
+    this.estimateScore = async (scoreHandler) => {
+        let board = convertBoardNumeric(this.currentBoard);
+        let { deadstones } = await API.removeDead(board);
+        deadstones = new Set(deadstones);
+        let scores = this._drawScore(deadstones);
+        scoreHandler(scores);
+
+        this.canvas.onclick = evt => {
+            let rect = this.canvas.getBoundingClientRect();
+            let x = evt.clientX - rect.left;
+            let y = evt.clientY - rect.top;
+            x = Math.round((x - 0.031 * this.size) / (0.052 * this.size));
+            y = Math.round((y - 0.031 * this.size) / (0.052 * this.size));
+            
+            let g = this.stoneGroup[x][y];
+            if (g === -1) return;
+
+            for (let i = 0; i < 19; ++i) {
+                for (let j = 0; j < 19; ++j) {
+                    if (this.stoneGroup[i][j] !== g) continue;
+                    let pos = convertCoordinate(i, j);
+                    if (deadstones.has(pos)) deadstones.delete(pos);
+                    else deadstones.add(pos);
+                }
+            }
+
+            let scores = this._drawScore(deadstones);
+            scoreHandler(scores);            
+        }
     }
 }

@@ -1,14 +1,16 @@
 const process = require('process')
+const express = require('express')
 const EventEmitter = require('events')
 const { execFile } = require('child_process')
 const { v4: generateID } = require('uuid')
 const deadstones = require('@sabaki/deadstones')
 
 const { Game } = require('./game/backend-game.js')
-const { convertPosition, getKataQuery } = require('./game/backend-utils.js')
+const { convertPosition, convertCoordinate, getKataQuery } = require('./game/backend-utils.js')
 
 var Emitter = new EventEmitter()
 var Engine = {}
+var AllGames = {}
 var ResultBuffer = {'1D': '', '2D': '', '4D': '', '6D': '', '8D': ''}
 var QueryCache = {'1D': {}, '2D': {}, '4D': {}, '6D': {}, '8D': {}}
 
@@ -88,9 +90,6 @@ QueryCache['5D'] = QueryCache['4D']
 QueryCache['7D'] = QueryCache['6D']
 QueryCache['9D'] = QueryCache['8D']
 
-var AllGames = {}
-
-const express = require('express')
 const app = express()
 const port = 3002
 
@@ -175,8 +174,12 @@ app.post('/api/deadstones', async (req, res) => {
   try {
     let { board } = req.body
     let vertices = await deadstones.guess(board, {finished: true, iterations: 200})
+    vertices = vertices.map(v => {
+      let [y, x] = v
+      return convertCoordinate(x, y)
+    })
     res.status(200).json({
-      vertices: vertices
+      deadstones: vertices
     })
   }
   catch (error) {

@@ -22,7 +22,7 @@ const TopSection = styled.div`
   margin: auto;
   text-align: center;
   line-height: 60px;
-  font-size: 28px;
+  font-size: 22px;
   font-weight: bold;
 `
 
@@ -44,7 +44,7 @@ const TopRight = styled.div`
 const Side = styled.div`
   display: inline-block;
   height: 60px;
-  width: 170px;
+  width: 165px;
   line-height: 25px;
   font-size: 17px;
 
@@ -90,10 +90,12 @@ const Icon = styled.img`
 var game = null;
 var cid = null;
 var player = null;
+var result = null;
 
-function App() {
+export default function App() {
 
   const [newGame, setNewGame] = useState(false);
+  const [state, setState] = useState('');
   const [title, setTitle] = useState('New Game');
   const [bmove, setBmove] = useState('');
   const [wmove, setWmove] = useState('');
@@ -116,17 +118,22 @@ function App() {
   }
 
   function showScore(scores) {
+    setState('scoring');
     setBmove(scores['B'] + ' points');
     setWmove(scores['W'] + ' points');
-    if (scores['B'] > scores['W']) setTitle('Black Wins');
-    if (scores['B'] < scores['W']) setTitle('White Wins');
-    if (scores['B'] === scores['W']) setTitle('Deaw');
+    result = scores['B'] - scores['W'];
+  }
+
+  function scoreComplete() {
+    setState('');
+    if (result > 0) setTitle('Black Wins');
+    else setTitle('White Wins');
   }
 
   async function engineMove(g, x, y) {
     g.pauseInput();
     moveUpdate(g.current, x, y);
-    let { x: ex, y: ey, pass: pass } = await API.playMove(cid, x, y);
+    let { x: ex, y: ey, pass } = await API.playMove(cid, x, y);
     if (pass) game.pass();
     else game.playMove(ex, ey);
     moveUpdate(g.current, ex, ey, pass);
@@ -138,16 +145,16 @@ function App() {
       let end = game.pass();
       game.pauseInput();
       if (end) {
-        let scores = await game.estimateScore();
-        showScore(scores);
+        setTitle('Click Deadstones');
+        await game.estimateScore(showScore);
         return;
       }
       moveUpdate(game.current, 0, 0, true);
-      let { x: ex, y: ey, pass: pass } = await API.playMove(cid, 0, 0, true);
+      let { x: ex, y: ey, pass } = await API.playMove(cid, 0, 0, true);
       if (pass) {
         game.pass();
-        let scores = await game.estimateScore();
-        showScore(scores);
+        setTitle('Click Deadstones');
+        await game.estimateScore(showScore);
         return;
       }
       else game.playMove(ex, ey);
@@ -172,6 +179,7 @@ function App() {
     setWplayer(cfg.whiteName);
     setBmove('');
     setWmove('');
+    setState('active');
     setTitle('Black Turn');
 
     let { gid } = await API.createGame(human, cfg.rules, difficulty, cfg.komi, cfg.handicap);
@@ -219,10 +227,13 @@ function App() {
           <Stone src={ws}/>
         </TopRight>
       </TopSection>
+
       <BoardSection>
-        <canvas id='board'/>
-        <Button margin='15px auto 0px' onClick={playerPass}>Pass</Button>
+        <canvas id='board' style={{margin: state ? 'auto' : '10px auto'}}/>
+        { state === 'active' && <Button margin='15px auto 0px' onClick={playerPass}>Pass</Button> }
+        { state === 'scoring' && <Button margin='15px auto 0px' onClick={scoreComplete}>Confirm</Button> }
       </BoardSection>
+
       <MenuSection>
         <Button height='48px' width='40%' fontSize='18px' margin='10px' onClick={undoMove}>
           <Icon src={undoIcon}/>Undo
@@ -237,9 +248,8 @@ function App() {
           <Icon src={settingIcon}/>Setting
         </Button>
       </MenuSection>
+
       { newGame && <NewGameModal setShow={setNewGame} createGame={createGame}/> }
     </div>
   );
 }
-
-export default App;

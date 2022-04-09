@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 
 import blackStone from '../image/black_stone.png'
 import whiteStone from '../image/white_stone.png'
+import { deepCopy } from '../game/utils'
 
 const Background = styled.div`
   height: 100vh;
@@ -90,7 +91,7 @@ function NewGameModal({setShow, createGame}) {
     blackName: 'Player',
     blackDan: '2D',
     white: 'ai',
-    whiteName: 'AI (2D)',
+    whiteName: 'Player',
     whiteDan: '2D',
     komi: 6.5,
     handicap: 0,
@@ -98,18 +99,21 @@ function NewGameModal({setShow, createGame}) {
   })
 
   useEffect(() => {
-    if (config.black === 'ai') setConfig({...config, white: 'player', whiteName: 'Player', blackName: `AI (${config.blackDan})`});
-    else setConfig({...config, white: 'ai', whiteName: `AI (${config.whiteDan})`, blackName: 'Player'});
+    if (config.black === 'ai') setConfig({...config, white: 'player'});
+    else setConfig({...config, white: 'ai'});
   }, [config.black])
 
   useEffect(() => {
-    if (config.white === 'ai') setConfig({...config, black: 'player', blackName: 'Player', whiteName: `AI (${config.whiteDan})`});
-    else setConfig({...config, black: 'ai', blackName: `AI (${config.blackDan})`, whiteName: 'Player'});
+    if (config.white === 'ai') setConfig({...config, black: 'player'});
+    else setConfig({...config, black: 'ai'});
   }, [config.white])
 
   function handleCreate() {
     setShow(false);
-    createGame(config);
+    let cfg = deepCopy(config);
+    if (cfg.black === 'ai') cfg.blackName = `AI (${cfg.blackDan})`;
+    if (cfg.white === 'ai') cfg.whiteName = `AI (${cfg.whiteDan})`;
+    createGame(cfg);
   }
 
   return (
@@ -138,7 +142,7 @@ function NewGameModal({setShow, createGame}) {
           Komi<LineInput margin='0px 15px' width='60px' type='number' padding='0px 0px 0px 8px' defaultValue={config.komi} onChange={e => setConfig({...config, komi: e.target.value})}/>
         </Row>
         <Row>
-          Handicap<LineInput margin='0px 15px' width='50px' type='number' min='0' max='9' padding='0px 0px 0px 8px' defaultValue={config.handicap} onChange={e => setConfig({...config, handicap: e.target.value})}/>
+          Handicap<LineInput margin='0px 15px' width='50px' type='number' min='0' max='9' padding='0px 0px 0px 8px' defaultValue={config.handicap} onChange={e => setConfig({...config, handicap: parseInt(e.target.value)})}/>
         </Row>
         <Row>
           Rules<DropDown width='130px' margin='0px 15px' onChange={v => setConfig({...config, rules: v})} options={rules} initial={config.rules === 'japanese' ? rules[1] : rules[0]}/>
