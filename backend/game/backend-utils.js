@@ -64,25 +64,24 @@ function getInitialLife(handicap) {
 function getInitialMoves(handicap) {
   let moves = []
   if (handicap >= 2) {
-    moves.push()
     moves.push(['B', 'Q16'])
     moves.push(['B', 'D4'])
   }
   if (handicap >= 3) moves.push(['B', 'D16'])
   if (handicap >= 4) moves.push(['B', 'Q4'])
-  if (handicap >= 5) moves.push(['B', 'K11'])
+  if (handicap >= 5) moves.push(['B', 'K10'])
   if (handicap >= 6) {
     moves.pop()
     moves.push(['B', 'D10'])
     moves.push(['B', 'Q10'])
   }
-  if (handicap >= 7) moves.push(['B', 'K11'])
+  if (handicap >= 7) moves.push(['B', 'K10'])
   if (handicap >= 8) {
     moves.pop()
     moves.push(['B', 'K4'])
     moves.push(['B', 'K16'])
   }
-  if (handicap >= 9) moves.push(['B', 'K11'])
+  if (handicap >= 9) moves.push(['B', 'K10'])
   return moves
 }
 

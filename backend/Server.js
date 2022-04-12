@@ -123,15 +123,21 @@ app.post('/api/move', (req, res) => {
     Emitter.once(qid, result => {
       delete QueryCache[game.difficulty][qid]
       let topMove = result.moveInfos[0]
-      if (topMove.move === 'pass') {
-        game.pass()
-        setTimeout(() => res.status(200).json({x: 0, y: 0, pass: true}), 180)
-      }
+      let wr = topMove.winrate
+      let score = topMove.scoreLead
+      let x = 0, y = 0, pass = true
+      if (topMove.move === 'pass') game.pass()
       else {
-        let [x, y] = convertPosition(topMove.move)
+        [x, y] = convertPosition(topMove.move)
+        pass = false
         game.playMove(x, y)
-        setTimeout(() => res.status(200).json({x: x, y: y, pass: false}), 180)
-      }
+      }  
+      setTimeout(() => res.status(200).json({
+        x: x,
+        y: y,
+        pass: pass,
+        info: {wr: wr, score: score}
+      }), 180)
     })
     QueryCache[game.difficulty][qid] = query
     Engine[game.difficulty].stdin.write(query)

@@ -158,7 +158,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         let y = evt.clientY - rect.top;
         x = Math.round((x - 0.031 * this.size) / (0.052 * this.size));
         y = Math.round((y - 0.031 * this.size) / (0.052 * this.size));
-        this.playMove(x, y, true);
+        this.playMove(x, y, {}, true);
     }
 
     this.bindMoveHandler = handler => {
@@ -188,7 +188,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         }
     }
 
-    this.playMove = (x, y, fromUI = false) => {
+    this.playMove = (x, y, info = {}, fromUI = false) => {
         if (x < 0 || y < 0 || x > 18 || y > 18) return false;
         if (this.currentBoard[x][y] !== '_') return false;
         if (this._KO(x, y)) return false;
@@ -204,7 +204,8 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
             captures: deepCopy(this.captures),
             boardState: deepCopy(this.currentBoard),
             groupState: deepCopy(this.stoneGroup),
-            lifeState: deepCopy(this.groupLife)
+            lifeState: deepCopy(this.groupLife),
+            ...info
         });
 
         this.moveSound.play();
@@ -269,7 +270,10 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         this.passSound.play();
         this.refreshCanvas();
         this.current = (this.current === 'B') ? 'W' : 'B';
-        return this.moves[this.moves.length - 2].position === 'pass';
+        if (this.moves.length >= 2) {
+            return this.moves[this.moves.length - 2].position === 'pass';
+        }
+        else return false;
     }
 
     this._drawScore = (deadstones) => {

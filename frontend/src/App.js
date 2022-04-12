@@ -15,7 +15,9 @@ import ws from './image/white_stone.png'
 import { Button } from './components/uiComponent'
 
 import NewGameModal from './components/newGameModal'
+import RecordModal from './components/recordModal'
 import { convertCoordinate } from './game/utils'
+
 
 const TopSection = styled.div`
   max-width: 640px;
@@ -94,7 +96,8 @@ var result = null;
 
 export default function App() {
 
-  const [newGame, setNewGame] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showRecord, setShowRecord] = useState(false);
   const [state, setState] = useState('');
   const [title, setTitle] = useState('New Game');
   const [bmove, setBmove] = useState('');
@@ -133,14 +136,14 @@ export default function App() {
   async function engineMove(g, x, y) {
     g.pauseInput();
     moveUpdate(g.current, x, y);
-    let { x: ex, y: ey, pass } = await API.playMove(cid, x, y);
+    let { x: ex, y: ey, pass, info } = await API.playMove(cid, x, y);
     if (pass) game.pass();
-    else game.playMove(ex, ey);
+    else game.playMove(ex, ey, info);
     moveUpdate(g.current, ex, ey, pass);
     g.resumeInput();
   }
 
-  async function playerPass() {
+  async function pass() {
     if (player === game?.current) {
       let end = game.pass();
       game.pauseInput();
@@ -160,6 +163,22 @@ export default function App() {
       else game.playMove(ex, ey);
       moveUpdate(game.current, ex, ey, pass);
       game.resumeInput();
+    }
+  }
+
+  async function resign() {
+    game.pauseInput();
+    if (player === 'B') {
+      setState('W+R');
+      setTitle('White Win');
+      setBmove('Resign');
+      setWmove('');
+    }
+    if (player === 'W') {
+      setState('B+R');
+      setTitle('Black Win');
+      setWmove('Resign');
+      setBmove('');
     }
   }
 
@@ -194,7 +213,7 @@ export default function App() {
   }
 
   function undoMove() {
-    if (player === game.current) {
+    if (state === 'active') {
       let valid = game.undo(2);
       if (valid) API.undoMove(cid);
     }
@@ -229,19 +248,22 @@ export default function App() {
       </TopSection>
 
       <BoardSection>
-        <canvas id='board' style={{margin: state ? 'auto' : '10px auto'}}/>
-        { state === 'active' && <Button margin='15px auto 0px' onClick={playerPass}>Pass</Button> }
-        { state === 'scoring' && <Button margin='15px auto 0px' onClick={scoreComplete}>Confirm</Button> }
+        <canvas id='board' style={{margin: state === 'active' || state === 'scoring' ? 'auto' : '10px auto'}}/>
+        <MenuSection>
+          { state === 'active' && <Button margin='5px 10px 0px' color='#A01010' onClick={resign}>Resign</Button> }
+          { state === 'active' && <Button margin='5px 10px 0px' color='#10A010' onClick={pass}>Pass</Button> }
+          { state === 'scoring' && <Button margin='5px 10px 0px' color='#10A010' onClick={scoreComplete}>Confirm</Button> }
+        </MenuSection>
       </BoardSection>
 
       <MenuSection>
         <Button height='48px' width='40%' fontSize='18px' margin='10px' onClick={undoMove}>
           <Icon src={undoIcon}/>Undo
         </Button>
-        <Button height='48px' width='40%' fontSize='18px' margin='10px' onClick={() => setNewGame(true)}>
+        <Button height='48px' width='40%' fontSize='18px' margin='10px' onClick={() => setShowNew(true)}>
           <Icon src={addIcon}/>New Game
         </Button>
-        <Button height='48px' width='40%' fontSize='18px' margin='10px'>
+        <Button height='48px' width='40%' fontSize='18px' margin='10px' onClick={() => cid && setShowRecord(true)}>
           <Icon src={menuIcon}/>Records
         </Button>
         <Button height='48px' width='40%' fontSize='18px' margin='10px'>
@@ -249,7 +271,8 @@ export default function App() {
         </Button>
       </MenuSection>
 
-      { newGame && <NewGameModal setShow={setNewGame} createGame={createGame}/> }
+      { showNew && <NewGameModal setShow={setShowNew} createGame={createGame}/> }
+      { showRecord && <RecordModal setShow={setShowRecord} cfg={{bp: bplayer, wp: wplayer, state: state, game: game}}/> }
     </div>
   );
 }
