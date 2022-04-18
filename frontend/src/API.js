@@ -60,8 +60,20 @@ const API = {
       })
     })
     return await response.json();
+  },
+
+  changeConfig: async (gid, difficulty, rules) => {
+    let response = await fetch('/api/change', {
+      method: 'POST',
+      headers: new Headers({'Content-Type': 'application/json'}),
+      body: JSON.stringify({
+        gid: gid,
+        difficulty: difficulty,
+        rules: rules
+      })
+    })
+    return await response.json();
   }
-  
 }
 
 export default API;

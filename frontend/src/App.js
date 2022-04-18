@@ -17,6 +17,7 @@ import { Button } from './components/uiComponent'
 import NewGameModal from './components/newGameModal'
 import RecordModal from './components/recordModal'
 import { convertCoordinate } from './game/utils'
+import SettingModal from './components/settingModal'
 
 
 const TopSection = styled.div`
@@ -98,6 +99,7 @@ export default function App() {
 
   const [showNew, setShowNew] = useState(false);
   const [showRecord, setShowRecord] = useState(false);
+  const [showSetting, setShowSetting] = useState(false);
   const [state, setState] = useState('');
   const [title, setTitle] = useState('New Game');
   const [bmove, setBmove] = useState('');
@@ -201,15 +203,47 @@ export default function App() {
     setState('active');
     setTitle('Black Turn');
 
-    let { gid } = await API.createGame(human, cfg.rules, difficulty, cfg.komi, cfg.handicap);
+    let { gid, wr, score } = await API.createGame(human, cfg.rules, difficulty, cfg.komi, cfg.handicap);
+    game.difficulty = difficulty;
+    game.initialScore = score;
+    game.initialWr = wr;
     player = human;
     cid = gid;
     if (human !== game.current) {
-      let { x, y } = await API.playMove(cid, -1, 0);
-      game.playMove(x, y);
+      let { x, y, info } = await API.playMove(cid, -1, 0);
+      game.playMove(x, y, info);
     }
 
     game.resumeInput();
+  }
+
+  function getSetting() {
+    return {
+      black: player === 'B' ? 'player' : 'ai',
+      blackName: bplayer,
+      blackDan: player === 'B' ? '2D' : game.difficulty,
+      white: player === 'W' ? 'player' : 'ai',
+      whiteName: wplayer,
+      whiteDan: player === 'W' ? '2D' : game.difficulty,
+      rules: game.rules,
+      sound: game.moveSound.volume ? true : false
+    }
+  }
+
+  function applySetting(cfg) {
+    if (player === 'B') {
+      API.changeConfig(cid, cfg.whiteDan, cfg.rules);
+      game.difficulty = cfg.whiteDan;
+    }
+    else {
+      API.changeConfig(cid, cfg.blackDan, cfg.rules);
+      game.difficulty = cfg.blackDan;
+    }
+    setBplayer(cfg.blackName);
+    setWplayer(cfg.whiteName);
+    game.rules = cfg.rules;
+    game.moveSound.volume = cfg.sound ? 1 : 0;
+    game.passSound.volume = cfg.sound ? 1 : 0;
   }
 
   function undoMove() {
@@ -257,22 +291,23 @@ export default function App() {
       </BoardSection>
 
       <MenuSection>
-        <Button height='48px' width='40%' fontSize='18px' margin='10px' onClick={undoMove}>
+        <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={undoMove}>
           <Icon src={undoIcon}/>Undo
         </Button>
-        <Button height='48px' width='40%' fontSize='18px' margin='10px' onClick={() => setShowNew(true)}>
+        <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => setShowNew(true)}>
           <Icon src={addIcon}/>New Game
         </Button>
-        <Button height='48px' width='40%' fontSize='18px' margin='10px' onClick={() => cid && setShowRecord(true)}>
+        <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => cid && setShowRecord(true)}>
           <Icon src={menuIcon}/>Records
         </Button>
-        <Button height='48px' width='40%' fontSize='18px' margin='10px'>
+        <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => cid && setShowSetting(true)}>
           <Icon src={settingIcon}/>Setting
         </Button>
       </MenuSection>
 
       { showNew && <NewGameModal setShow={setShowNew} createGame={createGame}/> }
       { showRecord && <RecordModal setShow={setShowRecord} cfg={{bp: bplayer, wp: wplayer, state: state, game: game}}/> }
+      { showSetting && <SettingModal setShow={setShowSetting} apply={applySetting} current={getSetting()}/> }
     </div>
   );
 }

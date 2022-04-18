@@ -64,6 +64,12 @@ function RecordModal({setShow, cfg}) {
     }
   })
 
+  if (score.length === 0) {
+    score = [game.initialScore];
+    wr = [game.initialWr];
+    x = [1];
+  }
+
   let data = [
     {x: x, y: score, type: 'line', name: 'Score (Black)'},
     {x: x, y: wr, type: 'line', name: 'Win rate (Black)', yaxis: 'y2'}
@@ -114,7 +120,6 @@ function RecordModal({setShow, cfg}) {
           Back
         </Button>
       </Modal>
-      
     </Background>
   )
 }

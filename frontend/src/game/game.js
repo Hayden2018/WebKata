@@ -197,6 +197,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         if (!valid) return false;
 
         this.captures[this.current] += numCaptures;
+        this.moveSound.play();
 
         this.moves.push({
             side: this.current,
@@ -208,7 +209,6 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
             ...info
         });
 
-        this.moveSound.play();
         this.refreshCanvas();
         this.current = (this.current === 'B') ? 'W' : 'B';
         if (fromUI) this._moveHandler(this, x, y);

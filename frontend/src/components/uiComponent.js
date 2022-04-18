@@ -4,8 +4,8 @@ import arrow from '../image/arrow.svg'
 
 // Standard Button
 export const Button = styled.div`
-  line-height: ${p => p.height || '40px'};
-  width: ${p => p.width || '160px'};
+  line-height: ${p => p.height || '45px'};
+  width: ${p => p.width || '180px'};
   margin: ${p => p.margin || '0px'};
   font-size: ${p => p.fontSize || '18px'};
   
@@ -211,5 +211,45 @@ export function OrderedSelector({options, initial, onChange, width, margin}) {
       <OrderedDisplay>{options[current].display}</OrderedDisplay>
       <DownButton onClick={decrement}><Arrow src={arrow}/></DownButton>
     </OrderedBase>
+  )
+}
+
+// Boolean Switch
+const SwitchBase = styled.div`
+  display: inline-block;
+  position: relative;
+  width: 52px;
+  height: 24px;
+  border-radius: 12px;
+  vertical-align: top;
+
+  background-color: ${p => p.active ? '#383838' : '#DCDCDC'};
+  margin: ${p => p.margin || '0px'};
+`
+
+const SwitchCircle = styled.div`
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background-color: white;
+
+  top: 4px;
+  left: ${p => p.active ? '32px' : '4px'};
+  transition: 0.2s;
+`
+
+export function Switch({initial, onChange, margin}) {
+  
+  const [current, setCurrent] = useState(initial);
+  const handleClick = () => setCurrent(prev => {
+    onChange(!prev);
+    return !prev;
+  })
+
+  return (
+    <SwitchBase margin={margin} active={current} onClick={handleClick}>
+      <SwitchCircle active={current}/>
+    </SwitchBase>
   )
 }

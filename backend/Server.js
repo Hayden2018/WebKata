@@ -99,10 +99,22 @@ app.post('/api/create', (req, res) => {
   try {
     let id = generateID()
     let { player, rules, difficulty, komi, handicap } = req.body
-    AllGames[id] = new Game(player, komi, rules, difficulty, handicap)
-    res.status(200).json({
-      gid: id
+    let game = new Game(player, komi, rules, difficulty, handicap)
+    let query = getKataQuery(id, game)
+    AllGames[id] = game
+    Emitter.once(id, result => {
+      delete QueryCache[game.difficulty][id]
+      let topMove = result.moveInfos[0]
+      let wr = topMove.winrate
+      let score = topMove.scoreLead
+      res.status(200).json({
+        gid: id,
+        wr: wr,
+        score: score
+      })
     })
+    QueryCache[game.difficulty][id] = query
+    Engine[game.difficulty].stdin.write(query)
   }
   catch (error) {
     console.log(error)
@@ -137,10 +149,27 @@ app.post('/api/move', (req, res) => {
         y: y,
         pass: pass,
         info: {wr: wr, score: score}
-      }), 180)
+      }), 150)
     })
     QueryCache[game.difficulty][qid] = query
     Engine[game.difficulty].stdin.write(query)
+  }
+  catch (error) {
+    console.log(error)
+    res.status(400).send('Error')
+  }
+})
+
+app.post('/api/change', (req, res) => {
+  try {
+    let { gid, difficulty, rules } = req.body
+    let game = AllGames[gid]
+    game.difficulty = difficulty
+    game.rules = rules
+
+    res.status(200).json({
+      success: true
+    })
   }
   catch (error) {
     console.log(error)

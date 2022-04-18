@@ -52,7 +52,7 @@ const Row = styled.div`
 const FinalRow = styled.div`
   display: flex;
   justify-content: center;
-  margin-top: 78px;
+  margin-top: 75px;
 `
 
 const Stone = styled.img`
@@ -145,11 +145,11 @@ function NewGameModal({setShow, createGame}) {
           Handicap<LineInput margin='0px 15px' width='50px' type='number' min='0' max='9' padding='0px 0px 0px 8px' defaultValue={config.handicap} onChange={e => setConfig({...config, handicap: parseInt(e.target.value)})}/>
         </Row>
         <Row>
-          Rules<DropDown width='130px' margin='0px 15px' onChange={v => setConfig({...config, rules: v})} options={rules} initial={config.rules === 'japanese' ? rules[1] : rules[0]}/>
+          Rules<DropDown width='140px' margin='0px 15px' onChange={v => setConfig({...config, rules: v})} options={rules} initial={config.rules === 'japanese' ? rules[1] : rules[0]}/>
         </Row>
         <FinalRow>
-          <Button margin='0px 20px' color='#A01010' fontSize='20px' onClick={() => setShow(false)}>Cancel</Button>
-          <Button margin='0px 20px' color='#10A010' fontSize='20px' onClick={handleCreate}>Confirm</Button>
+          <Button margin='0px 18px' color='#A01010' fontSize='22px' onClick={() => setShow(false)}>Cancel</Button>
+          <Button margin='0px 18px' color='#10A010' fontSize='22px' onClick={handleCreate}>Confirm</Button>
         </FinalRow>
       </Modal>
     </Background>
