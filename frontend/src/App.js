@@ -94,6 +94,7 @@ var game = null;
 var cid = null;
 var player = null;
 var result = null;
+var onMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
 export default function App() {
 
@@ -192,7 +193,7 @@ export default function App() {
     let c = document.getElementById('board');
 
     game = new Game(cfg.komi, cfg.handicap, cfg.rules);
-    game.mountCanvas(c,  window.innerWidth < 800 ? 540 : 620);
+    game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
     game.bindMoveHandler(engineMove);
     game.pauseInput();
 
@@ -247,18 +248,26 @@ export default function App() {
   }
 
   function undoMove() {
-    if (state === 'active') {
+    if (game.current === player && state === 'active') {
       let valid = game.undo(2);
       if (valid) API.undoMove(cid);
     }
   }
 
+  function confirmMove(confirm) {
+    setState('active');
+    if (confirm) document.dispatchEvent(new CustomEvent('confirm-move', {detail: {confirm: true}}));
+    else document.dispatchEvent(new CustomEvent('confirm-move', {detail: {confirm: false}}));
+  }
+
+
   useEffect(() => {
     let c = document.getElementById('board');
     game = new Game();
-    game.mountCanvas(c,  window.innerWidth < 800 ? 540 : 620);
+    game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
     game.pauseInput();
-    window.onbeforeunload = () => (cid && API.deleteGame(cid));
+    document.addEventListener('request-confirm', () => setState('moving'));
+    window.onbeforeunload = () => cid && API.deleteGame(cid);
   }, [])
 
   return (
@@ -282,10 +291,12 @@ export default function App() {
       </TopSection>
 
       <BoardSection>
-        <canvas id='board' style={{margin: state === 'active' || state === 'scoring' ? 'auto' : '10px auto'}}/>
+        <canvas id='board' style={{margin: state ? 'auto' : '10px auto'}}/>
         <MenuSection>
           { state === 'active' && <Button margin='5px 10px 0px' color='#A01010' onClick={resign}>Resign</Button> }
           { state === 'active' && <Button margin='5px 10px 0px' color='#10A010' onClick={pass}>Pass</Button> }
+          { state === 'moving' && <Button margin='5px 10px 0px' color='#A01010' onClick={() => confirmMove(false)}>Cancel</Button> }
+          { state === 'moving' && <Button margin='5px 10px 0px' color='#10A010' onClick={() => confirmMove(true)}>Confirm</Button> }
           { state === 'scoring' && <Button margin='5px 10px 0px' color='#10A010' onClick={scoreComplete}>Confirm</Button> }
         </MenuSection>
       </BoardSection>

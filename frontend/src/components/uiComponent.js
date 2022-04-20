@@ -7,7 +7,7 @@ export const Button = styled.div`
   line-height: ${p => p.height || '45px'};
   width: ${p => p.width || '180px'};
   margin: ${p => p.margin || '0px'};
-  font-size: ${p => p.fontSize || '18px'};
+  font-size: ${p => p.fontSize || '20px'};
   
   color: ${p => p.color || '#303030'};
   background: ${p => p.background || 'white'};

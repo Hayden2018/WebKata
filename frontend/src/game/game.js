@@ -30,6 +30,12 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
     this.moves = [];
     this.captures = {'B': 0, 'W': 0};
 
+    // For confirm move feature
+    this.waitConfirm = false;
+    this.preX = 0;
+    this.preY = 0;
+    this.preCapture = 0;
+
     this._KO = (x, y) => {
         let numMove = this.moves.length;
         if (numMove > 6) {
@@ -53,36 +59,6 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         return Array.from(life).length;
     }
 
-    this._performCapture = (x, y) => {
-        let opponent = (this.current === 'B') ? 'W' : 'B';
-        let groups = new Set();
-        let captures = 0;
-        if (x !== 0 && this.currentBoard[x-1][y] === opponent) groups.add(this.stoneGroup[x-1][y]);
-        if (x !== 18 && this.currentBoard[x+1][y] === opponent) groups.add(this.stoneGroup[x+1][y]);
-        if (y !== 0 && this.currentBoard[x][y-1] === opponent) groups.add(this.stoneGroup[x][y-1]);
-        if (y !== 18 && this.currentBoard[x][y+1] === opponent) groups.add(this.stoneGroup[x][y+1]);
-        groups = Array.from(groups);
-        groups.forEach(g => {
-            this.groupLife[g] -= 1;
-            if (this.groupLife[g] === 0) {
-                delete this.groupLife[g];
-                for (let i = 0; i < 19; ++i) {
-                    for (let j = 0; j < 19; ++j) {
-                        if (this.stoneGroup[i][j] !== g) continue;
-                        this.stoneGroup[i][j] = -1;
-                        this.currentBoard[i][j] = '_';
-                        captures += 1;
-                        if (i !== 0 && this.currentBoard[i-1][j] === this.current) this.groupLife[this.stoneGroup[i-1][j]] += 1;
-                        if (i !== 18 && this.currentBoard[i+1][j] === this.current) this.groupLife[this.stoneGroup[i+1][j]] += 1;
-                        if (j !== 0 && this.currentBoard[i][j-1] === this.current) this.groupLife[this.stoneGroup[i][j-1]] += 1;
-                        if (j !== 18 && this.currentBoard[i][j+1] === this.current) this.groupLife[this.stoneGroup[i][j+1]] += 1;
-                    }
-                }
-            } 
-        });
-        return captures;
-    }
-
     this._joinGroup = (a, b) => {
         for (let i = 0; i < 19; ++i) {
             for (let j = 0; j < 19; ++j) {
@@ -102,26 +78,55 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         if (y !== 18 && this.currentBoard[x][y+1] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x][y+1]);
     }
 
-    this._addStone = (x, y) => {
+    this._tryMove = (x, y) => {
+
+        // Remove captured stone if any
+        let opponent = (this.current === 'B') ? 'W' : 'B';
+        let oppoGroups = new Set();
+        let captures = 0;
+        if (x !== 0 && this.currentBoard[x-1][y] === opponent) oppoGroups.add(this.stoneGroup[x-1][y]);
+        if (x !== 18 && this.currentBoard[x+1][y] === opponent) oppoGroups.add(this.stoneGroup[x+1][y]);
+        if (y !== 0 && this.currentBoard[x][y-1] === opponent) oppoGroups.add(this.stoneGroup[x][y-1]);
+        if (y !== 18 && this.currentBoard[x][y+1] === opponent) oppoGroups.add(this.stoneGroup[x][y+1]);
+        oppoGroups = Array.from(oppoGroups);
+        oppoGroups.forEach(g => {
+            this.groupLife[g] -= 1;
+            if (this.groupLife[g] === 0) {
+                delete this.groupLife[g];
+                for (let i = 0; i < 19; ++i) {
+                    for (let j = 0; j < 19; ++j) {
+                        if (this.stoneGroup[i][j] !== g) continue;
+                        this.stoneGroup[i][j] = -1;
+                        this.currentBoard[i][j] = '_';
+                        captures += 1;
+                        if (i !== 0 && this.currentBoard[i-1][j] === this.current) this.groupLife[this.stoneGroup[i-1][j]] += 1;
+                        if (i !== 18 && this.currentBoard[i+1][j] === this.current) this.groupLife[this.stoneGroup[i+1][j]] += 1;
+                        if (j !== 0 && this.currentBoard[i][j-1] === this.current) this.groupLife[this.stoneGroup[i][j-1]] += 1;
+                        if (j !== 18 && this.currentBoard[i][j+1] === this.current) this.groupLife[this.stoneGroup[i][j+1]] += 1;
+                    }
+                }
+            } 
+        });
         
+        // Attempt to perform the move and abort when invalid
         let life = 4;
         if (x === 0 || this.currentBoard[x-1][y] !== '_') life -= 1;
         if (x === 18 || this.currentBoard[x+1][y] !== '_') life -= 1;
         if (y === 0 || this.currentBoard[x][y-1] !== '_') life -= 1;
         if (y === 18 || this.currentBoard[x][y+1] !== '_') life -= 1;
-        let groups = new Set();
-        if (x !== 0 && this.currentBoard[x-1][y] === this.current) groups.add(this.stoneGroup[x-1][y]);
-        if (x !== 18 && this.currentBoard[x+1][y] === this.current) groups.add(this.stoneGroup[x+1][y]);
-        if (y !== 0 && this.currentBoard[x][y-1] === this.current) groups.add(this.stoneGroup[x][y-1]);
-        if (y !== 18 && this.currentBoard[x][y+1] === this.current) groups.add(this.stoneGroup[x][y+1]);
+        let selfGroups = new Set();
+        if (x !== 0 && this.currentBoard[x-1][y] === this.current) selfGroups.add(this.stoneGroup[x-1][y]);
+        if (x !== 18 && this.currentBoard[x+1][y] === this.current) selfGroups.add(this.stoneGroup[x+1][y]);
+        if (y !== 0 && this.currentBoard[x][y-1] === this.current) selfGroups.add(this.stoneGroup[x][y-1]);
+        if (y !== 18 && this.currentBoard[x][y+1] === this.current) selfGroups.add(this.stoneGroup[x][y+1]);
 
-        groups = Array.from(groups);
-        groups.sort((a, b) => this.groupLife[a] - this.groupLife[b]);
-        groups.reverse();
-        let groupLifeBackup = groups.map(g => ({group: g, life: this.groupLife[g]}));
+        selfGroups = Array.from(selfGroups);
+        selfGroups.sort((a, b) => this.groupLife[a] - this.groupLife[b]);
+        selfGroups.reverse();
+        let groupLifeBackup = selfGroups.map(g => ({group: g, life: this.groupLife[g]}));
 
-        for (let i = 0; i < groups.length; ++i) {
-            let g = groups[i];
+        for (let i = 0; i < selfGroups.length; ++i) {
+            let g = selfGroups[i];
             if (this.stoneGroup[x][y] === -1) {
                 if (this.groupLife[g] + life > 1) {
                     this.stoneGroup[x][y] = g;
@@ -131,13 +136,13 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
                 else {
                     this._restoreOpponentLife(x, y);
                     groupLifeBackup.forEach(b => {this.groupLife[b.group] = b.life});
-                    return false;
+                    return -1;
                 } 
             }
             else this._joinGroup(this.stoneGroup[x][y], g);
         }
         
-        if (groups.length === 0) {
+        if (selfGroups.length === 0) {
             if (life > 0) {
                 this.currentBoard[x][y] = this.current;
                 this.stoneGroup[x][y] = this.groupTop;
@@ -146,10 +151,10 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
             }
             else {
                 this._restoreOpponentLife(x, y);
-                return false;
+                return -1;
             }
         }
-        return true;
+        return captures;
     }
 
     this._canvasClick = evt => {
@@ -166,7 +171,6 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
     }
 
     this.refreshCanvas = () => {
-        if (!this.canvas) return;
         let ctx = this.canvas.getContext('2d');
         let stone = {'B': this.bs, 'W': this.ws};
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -176,7 +180,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
                 if (s === '_') continue;
                 let x = i * 0.052 * this.size + 0.009 * this.size;
                 let y = j * 0.052 * this.size + 0.009 * this.size;
-                ctx.drawImage(stone[s], x , y, this.size / 21, this.size / 21);
+                ctx.drawImage(stone[s], x, y, this.size / 21, this.size / 21);
             }
         }
         let length = this.moves.length;
@@ -189,29 +193,74 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
     }
 
     this.playMove = (x, y, info = {}, fromUI = false) => {
+        if (this.waitConfirm) this.undo(0);
         if (x < 0 || y < 0 || x > 18 || y > 18) return false;
         if (this.currentBoard[x][y] !== '_') return false;
         if (this._KO(x, y)) return false;
-        let numCaptures = this._performCapture(x, y);
-        let valid = this._addStone(x, y);
-        if (!valid) return false;
+        let numCaptures = this._tryMove(x, y);
+        if (numCaptures < 0) return false;
 
-        this.captures[this.current] += numCaptures;
-        this.moveSound.play();
+        if (fromUI && this.requireMoveConfirm) {
+            let ctx = this.canvas.getContext('2d');
+            let stone = this.current === 'B' ? this.bs : this.ws;
+            let xx = x * 0.052 * this.size + 0.009 * this.size;
+            let yy = y * 0.052 * this.size + 0.009 * this.size;
+            ctx.globalAlpha = 0.7;
+            ctx.drawImage(stone, xx, yy, this.size / 21, this.size / 21);
+            ctx.globalAlpha = 1.0;
 
-        this.moves.push({
-            side: this.current,
-            position: convertCoordinate(x, y),
-            captures: deepCopy(this.captures),
-            boardState: deepCopy(this.currentBoard),
-            groupState: deepCopy(this.stoneGroup),
-            lifeState: deepCopy(this.groupLife),
-            ...info
-        });
+            this.preX = x;
+            this.preY = y;
+            this.preCapture = numCaptures;
+            if (this.waitConfirm) return true;
+            document.dispatchEvent(new Event('request-confirm'));
+            this.waitConfirm = true;
 
-        this.refreshCanvas();
-        this.current = (this.current === 'B') ? 'W' : 'B';
-        if (fromUI) this._moveHandler(this, x, y);
+            document.addEventListener('confirm-move', evt => {
+                if (evt.detail.confirm) {
+                    this.waitConfirm = false;
+                    this.captures[this.current] += this.preCapture;
+                    this.moveSound.play();
+
+                    this.moves.push({
+                        side: this.current,
+                        position: convertCoordinate(this.preX, this.preY),
+                        captures: deepCopy(this.captures),
+                        boardState: deepCopy(this.currentBoard),
+                        groupState: deepCopy(this.stoneGroup),
+                        lifeState: deepCopy(this.groupLife),
+                        ...info
+                    });
+
+                    this.refreshCanvas();
+                    this.current = (this.current === 'B') ? 'W' : 'B';
+                    this._moveHandler(this, this.preX, this.preY);
+                }
+                else {
+                    this.undo(0);
+                    this.waitConfirm = false;
+                }
+            }, {once: true});
+        }
+        else {
+            this.captures[this.current] += numCaptures;
+            this.moveSound.play();
+
+            this.moves.push({
+                side: this.current,
+                position: convertCoordinate(x, y),
+                captures: deepCopy(this.captures),
+                boardState: deepCopy(this.currentBoard),
+                groupState: deepCopy(this.stoneGroup),
+                lifeState: deepCopy(this.groupLife),
+                ...info
+            });
+
+            this.refreshCanvas();
+            this.current = (this.current === 'B') ? 'W' : 'B';
+            if (fromUI) this._moveHandler(this, x, y);
+        }
+
         return true;
     }
 
@@ -237,12 +286,13 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         return true;
     }
 
-    this.mountCanvas = (c, size = 800) => {
+    this.mountCanvas = (c, size = 800, requireMoveConfirm = false) => {
         c.height = size;
         c.width = size;
         c.getContext('2d').fillStyle = '#20c820';
-        this.size = size;
         this.canvas = c;
+        this.size = size;
+        this.requireMoveConfirm = requireMoveConfirm;
         c.style.background = 'url("/image/Blank_Go_board.svg")';
         c.style.backgroundSize = 'contain';
         c.onclick = this._canvasClick;
