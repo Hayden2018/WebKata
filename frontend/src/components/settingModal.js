@@ -20,8 +20,7 @@ const Background = styled.div`
 
 const Modal = styled.div`
   width: 480px;
-  height: 500px;
-  padding: 30px 20px;
+  padding: 30px 20px 70px;
   margin: auto;
   border-radius: 8px;
   box-shadow: 0px 0px 12px #808080;
@@ -52,7 +51,7 @@ const Row = styled.div`
 const FinalRow = styled.div`
   display: flex;
   justify-content: center;
-  margin-top: 78px;
+  margin-top: 75px;
 `
 
 const Stone = styled.img`
@@ -82,47 +81,66 @@ const rules = [
 function SettingModal({setShow, apply, current}) {
 
   const [config, setConfig] = useState(deepCopy(current));
-  const whiteDan = parseInt(current.whiteDan.charAt(0));
-  const blackDan = parseInt(current.blackDan.charAt(0));
 
   function handleApply() {
     setShow(false);
     apply(config);
   }
 
-  return (
-    <Background>
-      <Modal>
-        <Title>Setting</Title>
-        <Side>
-          <Stone src={blackStone}/>Black
-          {
-            config.black === 'ai' ?
-            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v, blackName: `AI (${v})`})}  options={levels} initial={blackDan - 1}/> :
-            <LineInput width='150px' defaultValue={config.blackName} onChange={e => setConfig({...config, blackName: e.target.value})} margin='35px 0px'/>
-          }
-        </Side>
-        <Side>
-          <Stone src={whiteStone}/>White
-          {
-            config.white === 'ai' ?
-            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v, whiteName: `AI (${v})`})}  options={levels} initial={whiteDan - 1}/> :
-            <LineInput width='150px' defaultValue={config.whiteName} onChange={e => setConfig({...config, whiteName: e.target.value})} margin='35px 0px'/>
-          }
-        </Side>
-        <Row>
-          Sound Effect<Switch margin='0px 15px' onChange={v => setConfig({...config, sound: v})} initial={config.sound}/>
-        </Row>
-        <Row>
-          Rules<DropDown width='140px' margin='0px 15px' onChange={v => setConfig({...config, rules: v})} options={rules} initial={config.rules === 'japanese' ? rules[1] : rules[0]}/>
-        </Row>
-        <FinalRow>
-          <Button margin='0px 18px' color='#A01010' fontSize='22px' onClick={() => setShow(false)}>Cancel</Button>
-          <Button margin='0px 18px' color='#10A010' fontSize='22px' onClick={handleApply}>Confirm</Button>
-        </FinalRow>
-      </Modal>
-    </Background>
-  )
+  if (config.rules) {
+    const whiteDan = parseInt(current.whiteDan.charAt(0));
+    const blackDan = parseInt(current.blackDan.charAt(0));
+    return (
+      <Background>
+        <Modal>
+          <Title>Setting</Title>
+          <Side>
+            <Stone src={blackStone}/>Black
+            {
+              config.black === 'ai' ?
+              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v, blackName: `AI (${v})`})}  options={levels} initial={blackDan - 1}/> :
+              <LineInput width='150px' defaultValue={config.blackName} onChange={e => setConfig({...config, blackName: e.target.value})} margin='35px 0px'/>
+            }
+          </Side>
+          <Side>
+            <Stone src={whiteStone}/>White
+            {
+              config.white === 'ai' ?
+              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v, whiteName: `AI (${v})`})}  options={levels} initial={whiteDan - 1}/> :
+              <LineInput width='150px' defaultValue={config.whiteName} onChange={e => setConfig({...config, whiteName: e.target.value})} margin='35px 0px'/>
+            }
+          </Side>
+          <Row>
+            Sound Effect<Switch margin='0px 15px' onChange={v => setConfig({...config, sound: v})} initial={config.sound}/>
+          </Row>
+          <Row>
+            Rules<DropDown width='140px' margin='0px 15px' onChange={v => setConfig({...config, rules: v})} options={rules} initial={config.rules === 'japanese' ? rules[1] : rules[0]}/>
+          </Row>
+          <FinalRow>
+            <Button margin='0px 18px' color='#A01010' fontSize='22px' onClick={() => setShow(false)}>Cancel</Button>
+            <Button margin='0px 18px' color='#10A010' fontSize='22px' onClick={handleApply}>Confirm</Button>
+          </FinalRow>
+        </Modal>
+      </Background>
+    )
+  }
+  else {
+    return (
+      <Background>
+        <Modal>
+          <Title>Setting</Title>
+          <div style={{height: '30px'}}/>
+          <Row>
+            Sound Effect<Switch margin='0px 15px' onChange={v => setConfig({...config, sound: v})} initial={config.sound}/>
+          </Row>
+          <FinalRow>
+            <Button margin='0px 18px' color='#A01010' fontSize='22px' onClick={() => setShow(false)}>Cancel</Button>
+            <Button margin='0px 18px' color='#10A010' fontSize='22px' onClick={handleApply}>Confirm</Button>
+          </FinalRow>
+        </Modal>
+      </Background>
+    )
+  }
 }
 
 export default SettingModal;

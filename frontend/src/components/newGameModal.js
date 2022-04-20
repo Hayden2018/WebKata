@@ -20,8 +20,7 @@ const Background = styled.div`
 
 const Modal = styled.div`
   width: 480px;
-  height: 630px;
-  padding: 30px 20px;
+  padding: 30px 20px 70px;
   margin: auto;
   border-radius: 8px;
   box-shadow: 0px 0px 12px #808080;

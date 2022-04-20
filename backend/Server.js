@@ -62,7 +62,6 @@ const exitHandle = (e) => {
 
   Engine[e].on('close', () => exitHandle(e))
   for (const q in QueryCache[e]) Engine[e].stdin.write(QueryCache[e][q])
-
 }
 
 for (const e in Engine) { 
@@ -94,6 +93,7 @@ const app = express()
 const port = 3002
 
 app.use(express.json())
+app.use(express.static('public'))
 
 app.post('/api/create', (req, res) => {
   try {
@@ -223,5 +223,4 @@ app.post('/api/deadstones', async (req, res) => {
   }
 })
 
-app.listen(port, () => console.log(`Server listening on port ${port}`))
-
+app.listen(port, '0.0.0.0', () => console.log(`Server listening on port ${port}`))

@@ -19,8 +19,7 @@ const Background = styled.div`
 
 const Modal = styled.div`
   width: 480px;
-  height: 630px;
-  padding: 30px 20px;
+  padding: 30px 20px 60px;
   margin: auto;
   border-radius: 8px;
   box-shadow: 0px 0px 12px #808080;
@@ -100,7 +99,7 @@ function RecordModal({setShow, cfg}) {
     let sgf = getSGFString(bp, wp, state, game);
     let element = document.createElement('a');
     element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(sgf));
-    element.setAttribute('download', 'test.sgf');
+    element.setAttribute('download', `${bp}_vs_${wp}.sgf`);
     element.click();
   }
 

@@ -105,8 +105,8 @@ export default function App() {
   const [title, setTitle] = useState('New Game');
   const [bmove, setBmove] = useState('');
   const [wmove, setWmove] = useState('');
-  const [bplayer, setBplayer] = useState('...');
-  const [wplayer, setWplayer] = useState('...');
+  const [bplayer, setBplayer] = useState('Name');
+  const [wplayer, setWplayer] = useState('Name');
 
   function moveUpdate(side, x, y, pass) {
     if (side === 'B') {
@@ -192,7 +192,9 @@ export default function App() {
     let difficulty = human === 'B' ? cfg.whiteDan : cfg.blackDan;
     let c = document.getElementById('board');
 
+    let volume = game.moveSound.volume;
     game = new Game(cfg.komi, cfg.handicap, cfg.rules);
+    game.moveSound.volume = volume;
     game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
     game.bindMoveHandler(engineMove);
     game.pauseInput();
@@ -219,7 +221,7 @@ export default function App() {
   }
 
   function getSetting() {
-    return {
+    if (cid) return {
       black: player === 'B' ? 'player' : 'ai',
       blackName: bplayer,
       blackDan: player === 'B' ? '2D' : game.difficulty,
@@ -229,22 +231,25 @@ export default function App() {
       rules: game.rules,
       sound: game.moveSound.volume ? true : false
     }
+    else return {sound: game.moveSound.volume ? true : false}
   }
 
   function applySetting(cfg) {
-    if (player === 'B') {
-      API.changeConfig(cid, cfg.whiteDan, cfg.rules);
-      game.difficulty = cfg.whiteDan;
-    }
-    else {
-      API.changeConfig(cid, cfg.blackDan, cfg.rules);
-      game.difficulty = cfg.blackDan;
-    }
-    setBplayer(cfg.blackName);
-    setWplayer(cfg.whiteName);
-    game.rules = cfg.rules;
     game.moveSound.volume = cfg.sound ? 1 : 0;
     game.passSound.volume = cfg.sound ? 1 : 0;
+    if (cfg.rules) {
+      if (player === 'B') {
+        API.changeConfig(cid, cfg.whiteDan, cfg.rules);
+        game.difficulty = cfg.whiteDan;
+      }
+      else {
+        API.changeConfig(cid, cfg.blackDan, cfg.rules);
+        game.difficulty = cfg.blackDan;
+      }
+      setBplayer(cfg.blackName);
+      setWplayer(cfg.whiteName);
+      game.rules = cfg.rules;
+    }
   }
 
   function undoMove() {
@@ -302,16 +307,20 @@ export default function App() {
       </BoardSection>
 
       <MenuSection>
-        <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={undoMove}>
-          <Icon src={undoIcon}/>Undo
-        </Button>
+        { (state || cid) && 
+          <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={undoMove}>
+            <Icon src={undoIcon}/>Undo
+          </Button> 
+        }
         <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => setShowNew(true)}>
           <Icon src={addIcon}/>New Game
         </Button>
-        <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => cid && setShowRecord(true)}>
-          <Icon src={menuIcon}/>Records
-        </Button>
-        <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => cid && setShowSetting(true)}>
+        { (state || cid) &&
+          <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => setShowRecord(true)}>
+            <Icon src={menuIcon}/>Records
+          </Button> 
+        }
+        <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => setShowSetting(true)}>
           <Icon src={settingIcon}/>Setting
         </Button>
       </MenuSection>
