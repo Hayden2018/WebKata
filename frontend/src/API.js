@@ -1,11 +1,10 @@
 const API = {
 
-  createGame: async (player, rules, difficulty, komi, handicap) => {
+  createGame: async (rules, difficulty, komi, handicap) => {
     let response = await fetch('/api/create', {
       method: 'POST',
       headers: new Headers({'Content-Type': 'application/json'}),
       body: JSON.stringify({
-        player: player,
         rules: rules,
         difficulty: difficulty,
         handicap: handicap,
@@ -15,37 +14,25 @@ const API = {
     return await response.json();
   },
 
-  playMove: async (gid, x, y, pass = false) => {
+  playMove: async (gid, difficulty, game) => {
+    
+    let gameState = {
+      rules: game.rules,
+      initialStones: game.initialMoves,
+      moves: game.moves.map(m => [m.side, m.position]),
+      initialPlayer: game.handicap >= 2 ? 'W' : 'B',
+      difficulty: difficulty,
+      komi: game.komi,
+      boardXSize: 19,
+      boardYSize: 19
+    }
+    
     let response = await fetch('/api/move', {
       method: 'POST',
       headers: new Headers({'Content-Type': 'application/json'}),
       body: JSON.stringify({
         gid: gid,
-        x: x,
-        y: y,
-        pass: pass
-      })
-    })
-    return await response.json();
-  },
-
-  deleteGame: async (gid) => {
-    let response = await fetch('/api/delete', {
-      method: 'POST',
-      headers: new Headers({'Content-Type': 'application/json'}),
-      body: JSON.stringify({
-        gid: gid
-      })
-    })
-    return await response.json();
-  },
-
-  undoMove: async (gid) => {
-    let response = await fetch('/api/undo', {
-      method: 'POST',
-      headers: new Headers({'Content-Type': 'application/json'}),
-      body: JSON.stringify({
-        gid: gid
+        game: gameState
       })
     })
     return await response.json();
@@ -57,19 +44,6 @@ const API = {
       headers: new Headers({'Content-Type': 'application/json'}),
       body: JSON.stringify({
         board: board
-      })
-    })
-    return await response.json();
-  },
-
-  changeConfig: async (gid, difficulty, rules) => {
-    let response = await fetch('/api/change', {
-      method: 'POST',
-      headers: new Headers({'Content-Type': 'application/json'}),
-      body: JSON.stringify({
-        gid: gid,
-        difficulty: difficulty,
-        rules: rules
       })
     })
     return await response.json();

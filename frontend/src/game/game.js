@@ -5,7 +5,7 @@ import { getInitialLife, getInitialGroup, getInitialBoard, convertCoordinate, de
 import influence from '@sabaki/influence'
 import API from '../API';
 
-export default function Game(komi=6.5, handicap=0, rules='japanese') {
+export default function Game(komi=6.5, handicap=0, rules='japanese', state=null) {
 
     let blackStone = new Image();
     let whiteStone = new Image();
@@ -16,19 +16,36 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
     this.moveSound = new Audio('/audio/stone.wav');
     this.passSound = new Audio('/audio/pass.mp3');
 
-    this.komi = komi;
-    this.handicap = handicap;
-    this.rules = rules;
-    this.initialBoard = getInitialBoard(handicap);
-    this.initialGroup = getInitialGroup(handicap);
-    this.initialLife = getInitialLife(handicap);
-    this.current = handicap >= 2 ? 'W' : 'B';
-    this.currentBoard = deepCopy(this.initialBoard);
-    this.stoneGroup = deepCopy(this.initialGroup);
-    this.groupLife = deepCopy(this.initialLife);
-    this.groupTop = handicap;
-    this.moves = [];
-    this.captures = {'B': 0, 'W': 0};
+    if (state) {
+        this.komi = state.komi;
+        this.handicap = state.handicap;
+        this.rules = state.rules;
+        this.initialBoard = state.initialBoard;
+        this.initialGroup = state.initialGroup;
+        this.initialLife = state.initialLife;
+        this.current = state.current;
+        this.currentBoard = state.currentBoard;
+        this.stoneGroup = state.stoneGroup;
+        this.groupLife = state.groupLife;
+        this.groupTop = state.handicap;
+        this.moves = state.moves;
+        this.captures = state.captures;
+    }
+    else {
+        this.komi = komi;
+        this.handicap = handicap;
+        this.rules = rules;
+        this.initialBoard = getInitialBoard(handicap);
+        this.initialGroup = getInitialGroup(handicap);
+        this.initialLife = getInitialLife(handicap);
+        this.current = handicap >= 2 ? 'W' : 'B';
+        this.currentBoard = deepCopy(this.initialBoard);
+        this.stoneGroup = deepCopy(this.initialGroup);
+        this.groupLife = deepCopy(this.initialLife);
+        this.groupTop = handicap;
+        this.moves = [];
+        this.captures = {'B': 0, 'W': 0};
+    }
 
     // For confirm move feature
     this.waitConfirm = false;
@@ -296,7 +313,10 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
         c.style.background = 'url("/image/Blank_Go_board.svg")';
         c.style.backgroundSize = 'contain';
         c.onclick = this._canvasClick;
-        this.refreshCanvas();
+        this.bs.onload = () => {
+            if (this.ws.complete) this.refreshCanvas();
+            else this.ws.onload = () => this.refreshCanvas();
+        }        
     }
 
     this.pauseInput = () => {
@@ -409,4 +429,20 @@ export default function Game(komi=6.5, handicap=0, rules='japanese') {
             scoreHandler(scores);            
         }
     }
+
+    this.getStateJSON = () => ({
+        komi: this.komi,
+        handicap: this.handicap,
+        rules: this.rules,
+        initialBoard: this.initialBoard,
+        initialGroup: this.initialGroup,
+        initialLife: this.initialLife,
+        current: this.current,
+        currentBoard: this.currentBoard,
+        stoneGroup: this.stoneGroup,
+        groupLife: this.groupLife,
+        groupTop: this.groupTop,
+        moves: this.moves,
+        captures: this.captures
+    })
 }

@@ -16,40 +16,46 @@ import { Button } from './components/uiComponent'
 
 import NewGameModal from './components/newGameModal'
 import RecordModal from './components/recordModal'
-import { convertCoordinate } from './game/utils'
+import { convertCoordinate, getStateJSON } from './game/utils'
 import SettingModal from './components/settingModal'
 
 
 const TopSection = styled.div`
   max-width: 640px;
+  height: 60px;
   margin: auto;
-  text-align: center;
-  line-height: 60px;
-  font-size: 22px;
   font-weight: bold;
+`
+
+const Title = styled.div`
+  display: inline-block;
+  vertical-align: middle;
+  text-align: center;
+  font-size: 20px;
+  white-space: pre-line;
+  width: calc(100% - 398px);
+
+  margin-top: ${p => p.lines === 'double' ? '5px' : '15px'};
 `
 
 const TopLeft = styled.div`
   float: left;
   height: 60px;
-  width: fit-content;
-  font-size: 14px;
   text-align: left;
 `
 
 const TopRight = styled.div`
   float: right;
   height: 60px;
-  width: fit-content;
   text-align: right;
 `
 
 const Side = styled.div`
   display: inline-block;
   height: 60px;
-  width: 165px;
+  width: 145px;
   line-height: 25px;
-  font-size: 17px;
+  font-size: 15px;
 
   & div:first-child {
     margin-top: 5px;
@@ -92,8 +98,11 @@ const Icon = styled.img`
 
 var game = null;
 var cid = null;
-var player = null;
+var human = null;
+var difficulty = null;
 var result = null;
+var blackName = null;
+var whiteName = null;
 var onMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
 export default function App() {
@@ -132,6 +141,7 @@ export default function App() {
 
   function scoreComplete() {
     setState('');
+    localStorage.removeItem('save');
     if (result > 0) setTitle('Black Wins');
     else setTitle('White Wins');
   }
@@ -139,27 +149,32 @@ export default function App() {
   async function engineMove(g, x, y) {
     g.pauseInput();
     moveUpdate(g.current, x, y);
-    let { x: ex, y: ey, pass, info } = await API.playMove(cid, x, y);
-    if (pass) game.pass();
-    else game.playMove(ex, ey, info);
+    let { x: ex, y: ey, pass, info } = await API.playMove(cid, difficulty, g);
+    if (pass) g.pass();
+    else {
+      g.playMove(ex, ey, info);
+      let state = g.getStateJSON();
+      let save = JSON.stringify({cid: cid, human: human, bplayer: blackName, wplayer: whiteName, difficulty: difficulty, state: state});
+      localStorage.setItem('save', save);
+    }
     moveUpdate(g.current, ex, ey, pass);
     g.resumeInput();
   }
 
   async function pass() {
-    if (player === game?.current) {
+    if (human === game.current) {
       let end = game.pass();
       game.pauseInput();
       if (end) {
-        setTitle('Click Deadstones');
+        setTitle('Click\nDeadstones');
         await game.estimateScore(showScore);
         return;
       }
       moveUpdate(game.current, 0, 0, true);
-      let { x: ex, y: ey, pass } = await API.playMove(cid, 0, 0, true);
+      let { x: ex, y: ey, pass } = await API.playMove(cid, difficulty, game);
       if (pass) {
         game.pass();
-        setTitle('Click Deadstones');
+        setTitle('Click\nDeadstones');
         await game.estimateScore(showScore);
         return;
       }
@@ -170,14 +185,15 @@ export default function App() {
   }
 
   async function resign() {
+    localStorage.removeItem('save');
     game.pauseInput();
-    if (player === 'B') {
+    if (human === 'B') {
       setState('W+R');
       setTitle('White Win');
       setBmove('Resign');
       setWmove('');
     }
-    if (player === 'W') {
+    if (human === 'W') {
       setState('B+R');
       setTitle('Black Win');
       setWmove('Resign');
@@ -187,33 +203,32 @@ export default function App() {
 
   async function createGame(cfg) {
     
-    if (cid) API.deleteGame(cid);
-    let human = cfg.black === 'ai' ? 'W' : 'B';
-    let difficulty = human === 'B' ? cfg.whiteDan : cfg.blackDan;
+    human = cfg.black === 'ai' ? 'W' : 'B';
+    difficulty = human === 'B' ? cfg.whiteDan : cfg.blackDan;
+    blackName = cfg.blackName;
+    whiteName = cfg.whiteName;
     let c = document.getElementById('board');
-
     let volume = game.moveSound.volume;
+    
+    setBplayer(blackName);
+    setWplayer(whiteName);
+    setBmove('');
+    setWmove('');
+    setState('active');
+    setTitle('Black Turn');
+
     game = new Game(cfg.komi, cfg.handicap, cfg.rules);
     game.moveSound.volume = volume;
     game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
     game.bindMoveHandler(engineMove);
     game.pauseInput();
 
-    setBplayer(cfg.blackName);
-    setWplayer(cfg.whiteName);
-    setBmove('');
-    setWmove('');
-    setState('active');
-    setTitle('Black Turn');
-
-    let { gid, wr, score } = await API.createGame(human, cfg.rules, difficulty, cfg.komi, cfg.handicap);
-    game.difficulty = difficulty;
+    let { gid, wr, score } = await API.createGame(cfg.rules, difficulty, cfg.komi, cfg.handicap);
     game.initialScore = score;
     game.initialWr = wr;
-    player = human;
     cid = gid;
     if (human !== game.current) {
-      let { x, y, info } = await API.playMove(cid, -1, 0);
+      let { x, y, info } = await API.playMove(cid, difficulty, game);
       game.playMove(x, y, info);
     }
 
@@ -222,12 +237,12 @@ export default function App() {
 
   function getSetting() {
     if (cid) return {
-      black: player === 'B' ? 'player' : 'ai',
+      black: human === 'B' ? 'player' : 'ai',
       blackName: bplayer,
-      blackDan: player === 'B' ? '2D' : game.difficulty,
-      white: player === 'W' ? 'player' : 'ai',
+      blackDan: human === 'B' ? '2D' : difficulty,
+      white: human === 'W' ? 'player' : 'ai',
       whiteName: wplayer,
-      whiteDan: player === 'W' ? '2D' : game.difficulty,
+      whiteDan: human === 'W' ? '2D' : difficulty,
       rules: game.rules,
       sound: game.moveSound.volume ? true : false
     }
@@ -238,25 +253,18 @@ export default function App() {
     game.moveSound.volume = cfg.sound ? 1 : 0;
     game.passSound.volume = cfg.sound ? 1 : 0;
     if (cfg.rules) {
-      if (player === 'B') {
-        API.changeConfig(cid, cfg.whiteDan, cfg.rules);
-        game.difficulty = cfg.whiteDan;
-      }
-      else {
-        API.changeConfig(cid, cfg.blackDan, cfg.rules);
-        game.difficulty = cfg.blackDan;
-      }
+      if (human === 'B') difficulty = cfg.whiteDan;
+      else difficulty = cfg.blackDan;
       setBplayer(cfg.blackName);
       setWplayer(cfg.whiteName);
+      whiteName = cfg.whiteName;
+      blackName = cfg.blackName;
       game.rules = cfg.rules;
     }
   }
 
   function undoMove() {
-    if (game.current === player && state === 'active') {
-      let valid = game.undo(2);
-      if (valid) API.undoMove(cid);
-    }
+    if (game.current === human && state === 'active') game.undo(2);
   }
 
   function confirmMove(confirm) {
@@ -265,14 +273,38 @@ export default function App() {
     else document.dispatchEvent(new CustomEvent('confirm-move', {detail: {confirm: false}}));
   }
 
-
   useEffect(() => {
     let c = document.getElementById('board');
-    game = new Game();
-    game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
-    game.pauseInput();
+    let save = localStorage.getItem('save');
+    if (save) {
+      save = JSON.parse(save);
+      cid = save.cid;
+      human = save.human;
+      difficulty = save.difficulty;
+      whiteName = save.wplayer;
+      blackName = save.bplayer;
+      game = new Game(0, 0, 0, save.state);
+      game.bindMoveHandler(engineMove);
+      game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
+      setBplayer(blackName);
+      setWplayer(whiteName);
+      setState('active');
+      let numMoves = save.state.moves.length;
+      if (game.current === 'B') {
+        setTitle('Black Turn');
+        numMoves && setWmove(save.state.moves[numMoves - 1].position);
+      }
+      else {
+        setTitle('White Turn');
+        numMoves && setBmove(save.state.moves[numMoves - 1].position);
+      }
+    }
+    else {
+      game = new Game();
+      game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
+      game.pauseInput();
+    }
     document.addEventListener('request-confirm', () => setState('moving'));
-    window.onbeforeunload = () => cid && API.deleteGame(cid);
   }, [])
 
   return (
@@ -285,7 +317,9 @@ export default function App() {
             <div>{bplayer}</div>
           </Side>
         </TopLeft>
-        {title}
+        <Title lines={title.length > 15 ? 'double' : 'single'}>
+          {title}
+        </Title>
         <TopRight>
           <Side>
             <div>{wmove && `${wmove} -`} White</div>
@@ -329,5 +363,5 @@ export default function App() {
       { showRecord && <RecordModal setShow={setShowRecord} cfg={{bp: bplayer, wp: wplayer, state: state, game: game}}/> }
       { showSetting && <SettingModal setShow={setShowSetting} apply={applySetting} current={getSetting()}/> }
     </div>
-  );
+  )
 }

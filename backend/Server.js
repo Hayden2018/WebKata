@@ -1,18 +1,17 @@
 const process = require('process')
 const express = require('express')
+const fs = require('fs')
 const EventEmitter = require('events')
 const { execFile } = require('child_process')
 const { v4: generateID } = require('uuid')
 const deadstones = require('@sabaki/deadstones')
 
-const { Game } = require('./game/backend-game.js')
-const { convertPosition, convertCoordinate, getKataQuery } = require('./game/backend-utils.js')
+const { convertPosition, convertCoordinate, getKataQuery, getInitialMoves } = require('./backend-utils.js')
 
 var Emitter = new EventEmitter()
-var Engine = {}
-var AllGames = {}
 var ResultBuffer = {'1D': '', '2D': '', '4D': '', '6D': '', '8D': ''}
 var QueryCache = {'1D': {}, '2D': {}, '4D': {}, '6D': {}, '8D': {}}
+var Engine = {}
 
 var weightFile = {
   '1D': './kata1-b6c96-9000.txt.gz',
@@ -34,9 +33,12 @@ Engine['6D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_exampl
 Engine['8D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b20c256-12900.bin.gz'])
 
 process.chdir('../')
+log = fs.createWriteStream('service.log', {flags : 'a'})
 
 const exitHandle = (e) => {
-  console.log(`Engine ${e} accidentally exit, restarting...`)
+
+  console.log(`Engine ${e} accidentally exited`)
+  log.write(`${new Date().toISOString()} Engine ${e} accidentally exited\n`)
 
   if (['1D', '2D'].includes(e)) process.chdir('./katago-v1.10.0-eigen')
   if (['4D', '6D', '8D'].includes(e)) process.chdir('./katago-v1.10.0')
@@ -98,52 +100,55 @@ app.use(express.static('public'))
 app.post('/api/create', (req, res) => {
   try {
     let id = generateID()
-    let { player, rules, difficulty, komi, handicap } = req.body
-    let game = new Game(player, komi, rules, difficulty, handicap)
-    let query = getKataQuery(id, game)
-    AllGames[id] = game
+    let { rules, difficulty, komi, handicap } = req.body
+    let gameState = {
+      rules: rules,
+      initialStones: getInitialMoves(handicap),
+      moves: [],
+      initialPlayer: handicap >= 2 ? 'W' : 'B',
+      difficulty: difficulty,
+      komi: komi,
+      boardXSize: 19,
+      boardYSize: 19
+    }
+    let query = getKataQuery(id, gameState)
     Emitter.once(id, result => {
-      delete QueryCache[game.difficulty][id]
+      delete QueryCache[difficulty][id]
       let topMove = result.moveInfos[0]
       let wr = topMove.winrate
       let score = topMove.scoreLead
+      log.write(`${new Date().toISOString()} ${req.ip} CREATE_${difficulty}\n`)
       res.status(200).json({
         gid: id,
         wr: wr,
         score: score
       })
     })
-    QueryCache[game.difficulty][id] = query
-    Engine[game.difficulty].stdin.write(query)
+    QueryCache[difficulty][id] = query
+    Engine[difficulty].stdin.write(query)
   }
   catch (error) {
-    console.log(error)
-    res.status(400).send('Error')
+    res.status(400).send('Request Failed')
+    log.write(log.write(`${new Date().toISOString()} ${req.ip} CREATE_ERROR ${error.message}\n`))
   }
 })
 
 app.post('/api/move', (req, res) => {
   try {
-    let { gid, x, y, pass } = req.body
-    let game = AllGames[gid]
-
-    if (pass) game.pass()
-    else game.playMove(x, y)
-    
+    let { game } = req.body
+    let difficulty = game.difficulty
     let qid = generateID()
     let query = getKataQuery(qid, game)
     Emitter.once(qid, result => {
-      delete QueryCache[game.difficulty][qid]
+      delete QueryCache[difficulty][qid]
       let topMove = result.moveInfos[0]
       let wr = topMove.winrate
       let score = topMove.scoreLead
-      let x = 0, y = 0, pass = true
-      if (topMove.move === 'pass') game.pass()
-      else {
-        [x, y] = convertPosition(topMove.move)
-        pass = false
-        game.playMove(x, y)
-      }  
+      let x = 0, y = 0, pass = false
+      if (topMove.move === 'pass') pass = true
+      else [x, y] = convertPosition(topMove.move)
+
+      log.write(`${new Date().toISOString()} ${req.ip} MOVE_${difficulty}\n`)
       setTimeout(() => res.status(200).json({
         x: x,
         y: y,
@@ -151,57 +156,12 @@ app.post('/api/move', (req, res) => {
         info: {wr: wr, score: score}
       }), 150)
     })
-    QueryCache[game.difficulty][qid] = query
-    Engine[game.difficulty].stdin.write(query)
+    QueryCache[difficulty][qid] = query
+    Engine[difficulty].stdin.write(query)
   }
   catch (error) {
-    console.log(error)
-    res.status(400).send('Error')
-  }
-})
-
-app.post('/api/change', (req, res) => {
-  try {
-    let { gid, difficulty, rules } = req.body
-    let game = AllGames[gid]
-    game.difficulty = difficulty
-    game.rules = rules
-
-    res.status(200).json({
-      success: true
-    })
-  }
-  catch (error) {
-    console.log(error)
-    res.status(400).send('Error')
-  }
-})
-
-app.post('/api/delete', (req, res) => {
-  try {
-    let { gid } = req.body
-    delete AllGames[gid]
-    res.status(200).json({
-      success: true
-    })
-  }
-  catch (error) {
-    console.log(error)
-    res.status(400).send('Error')
-  }
-})
-
-app.post('/api/undo', (req, res) => {
-  try {
-    let { gid } = req.body
-    AllGames[gid].undo(2)
-    res.status(200).json({
-      success: true
-    })
-  }
-  catch (error) {
-    console.log(error)
-    res.status(400).send('Error')
+    res.status(400).send('Request Failed')
+    log.write(log.write(`${new Date().toISOString()} ${req.ip} MOVE_ERROR ${error.message}\n`))
   }
 })
 
@@ -213,13 +173,14 @@ app.post('/api/deadstones', async (req, res) => {
       let [y, x] = v
       return convertCoordinate(x, y)
     })
+    log.write(log.write(`${new Date().toISOString()} ${req.ip} COUNT\n`))
     res.status(200).json({
       deadstones: vertices
     })
   }
   catch (error) {
-    console.log(error)
-    res.status(400).send('Error')
+    res.status(400).send('Request Failed')
+    log.write(log.write(`${new Date().toISOString()} ${req.ip} COUNT_ERROR ${error.message}\n`))
   }
 })
 
