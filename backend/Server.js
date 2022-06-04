@@ -129,7 +129,7 @@ app.post('/api/create', (req, res) => {
   }
   catch (error) {
     res.status(400).send('Request Failed')
-    log.write(log.write(`${new Date().toISOString()} ${req.ip} CREATE_ERROR ${error.message}\n`))
+    log.write(`${new Date().toISOString()} ${req.ip} CREATE_ERROR ${error.message}\n`)
   }
 })
 
@@ -158,10 +158,11 @@ app.post('/api/move', (req, res) => {
     })
     QueryCache[difficulty][qid] = query
     Engine[difficulty].stdin.write(query)
+    
   }
   catch (error) {
     res.status(400).send('Request Failed')
-    log.write(log.write(`${new Date().toISOString()} ${req.ip} MOVE_ERROR ${error.message}\n`))
+    log.write(`${new Date().toISOString()} ${req.ip} MOVE_ERROR ${error.message}\n`)
   }
 })
 
@@ -173,14 +174,14 @@ app.post('/api/deadstones', async (req, res) => {
       let [y, x] = v
       return convertCoordinate(x, y)
     })
-    log.write(log.write(`${new Date().toISOString()} ${req.ip} COUNT\n`))
+    log.write(`${new Date().toISOString()} ${req.ip} COUNT\n`)
     res.status(200).json({
       deadstones: vertices
     })
   }
   catch (error) {
     res.status(400).send('Request Failed')
-    log.write(log.write(`${new Date().toISOString()} ${req.ip} COUNT_ERROR ${error.message}\n`))
+    log.write(`${new Date().toISOString()} ${req.ip} COUNT_ERROR ${error.message}\n`)
   }
 })
 

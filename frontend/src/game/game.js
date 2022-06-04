@@ -1,6 +1,6 @@
 import bs from '../image/black_stone.png'
 import ws from '../image/white_stone.png'
-import { getInitialLife, getInitialGroup, getInitialBoard, convertCoordinate, deepCopy, convertPosition, convertBoardNumeric } from './utils.js'
+import { getInitialLife, getInitialGroup, getInitialBoard, convertCoordinate, deepCopy, convertPosition, convertBoardNumeric, getInitialMoves } from './utils.js'
 
 import influence from '@sabaki/influence'
 import API from '../API';
@@ -23,6 +23,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         this.initialBoard = state.initialBoard;
         this.initialGroup = state.initialGroup;
         this.initialLife = state.initialLife;
+        this.initialMoves = state.initialMoves;
         this.current = state.current;
         this.currentBoard = state.currentBoard;
         this.stoneGroup = state.stoneGroup;
@@ -38,6 +39,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         this.initialBoard = getInitialBoard(handicap);
         this.initialGroup = getInitialGroup(handicap);
         this.initialLife = getInitialLife(handicap);
+        this.initialMoves = getInitialMoves(handicap);
         this.current = handicap >= 2 ? 'W' : 'B';
         this.currentBoard = deepCopy(this.initialBoard);
         this.stoneGroup = deepCopy(this.initialGroup);
@@ -437,6 +439,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         initialBoard: this.initialBoard,
         initialGroup: this.initialGroup,
         initialLife: this.initialLife,
+        initialMoves: this.initialMoves,
         current: this.current,
         currentBoard: this.currentBoard,
         stoneGroup: this.stoneGroup,
