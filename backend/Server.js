@@ -53,6 +53,7 @@ const exitHandle = (e) => {
   Engine[e].stdout.on('data', data => {
     try {
       let result = JSON.parse(ResultBuffer[e] + data)
+      if ('error' in result) console.log(result)
       let id = result.id
       ResultBuffer[e] = ''
       Emitter.emit(id, result)
@@ -112,6 +113,7 @@ app.post('/api/create', (req, res) => {
       boardYSize: 19
     }
     let query = getKataQuery(id, gameState)
+    console.log(query)
     Emitter.once(id, result => {
       delete QueryCache[difficulty][id]
       let topMove = result.moveInfos[0]
@@ -139,6 +141,7 @@ app.post('/api/move', (req, res) => {
     let difficulty = game.difficulty
     let qid = generateID()
     let query = getKataQuery(qid, game)
+    console.log(query)
     Emitter.once(qid, result => {
       delete QueryCache[difficulty][qid]
       let topMove = result.moveInfos[0]

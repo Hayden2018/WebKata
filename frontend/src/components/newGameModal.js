@@ -138,7 +138,7 @@ function NewGameModal({setShow, createGame}) {
           <DropDown width='170px' onChange={v => setConfig({...config, white: v})}  options={roles} initial={config.white === 'ai' ? roles[1] : roles[0]}/>
         </Side>
         <Row>
-          Komi<LineInput margin='0px 15px' width='60px' type='number' padding='0px 0px 0px 8px' defaultValue={config.komi} onChange={e => setConfig({...config, komi: e.target.value})}/>
+          Komi<LineInput margin='0px 15px' width='60px' type='number' padding='0px 0px 0px 8px' defaultValue={config.komi} onChange={e => setConfig({...config, komi: parseFloat(e.target.value)})}/>
         </Row>
         <Row>
           Handicap<LineInput margin='0px 15px' width='50px' type='number' min='0' max='9' padding='0px 0px 0px 8px' defaultValue={config.handicap} onChange={e => setConfig({...config, handicap: parseInt(e.target.value)})}/>
