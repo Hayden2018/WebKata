@@ -50,37 +50,62 @@ const exitHandle = (e) => {
   if (e === '8D') Engine['9D'] = Engine[e]
   process.chdir('../')
 
-  Engine[e].stdout.on('data', data => {
+  Engine[e].stdout.on('data', chunk => {
     try {
-      let result = JSON.parse(ResultBuffer[e] + data)
-      if ('error' in result) console.log(result)
+      let result = JSON.parse(ResultBuffer[e] + chunk)
       let id = result.id
       ResultBuffer[e] = ''
       Emitter.emit(id, result)
     }
     catch (error) {
-      ResultBuffer[e] += data
+      ResultBuffer[e] += chunk
     }
   })
+
+  Engine[e].stderr.on('data', data => {
+    try {
+      let result = JSON.parse(data)
+      let id = result.id
+      Emitter.emit(id, result)
+    }
+    catch {}
+  })
+
+  Engine[e].stderr.on('data', data => console.log('EE: ' + data))
 
   Engine[e].on('close', () => exitHandle(e))
   for (const q in QueryCache[e]) Engine[e].stdin.write(QueryCache[e][q])
 }
 
-for (const e in Engine) { 
-  Engine[e].stdout.on('data', data => {
+
+
+for (const e in Engine) {
+
+  Engine[e].stdout.on('data', chunk => {
     try {
-      let result = JSON.parse(ResultBuffer[e] + data)
+      let result = JSON.parse(ResultBuffer[e] + chunk)
       let id = result.id
       ResultBuffer[e] = ''
       Emitter.emit(id, result)
     }
     catch (error) {
-      ResultBuffer[e] += data
+      ResultBuffer[e] += chunk
     }
   })
+
+  Engine[e].stderr.on('data', data => {
+    try {
+      let result = JSON.parse(data)
+      let id = result.id
+      Emitter.emit(id, result)
+    }
+    catch {}
+  })
+
   Engine[e].on('close', () => exitHandle(e))
 }
+
+
 
 Engine['3D'] = Engine['2D']
 Engine['5D'] = Engine['4D']
@@ -113,9 +138,13 @@ app.post('/api/create', (req, res) => {
       boardYSize: 19
     }
     let query = getKataQuery(id, gameState)
-    console.log(query)
     Emitter.once(id, result => {
       delete QueryCache[difficulty][id]
+      if ('error' in result) {
+        log.write(`${new Date().toISOString()} ${req.ip} CREATE_ERROR ${result.error}\n`)
+        res.status(400).json(result)
+        return
+      }
       let topMove = result.moveInfos[0]
       let wr = topMove.winrate
       let score = topMove.scoreLead
@@ -141,9 +170,13 @@ app.post('/api/move', (req, res) => {
     let difficulty = game.difficulty
     let qid = generateID()
     let query = getKataQuery(qid, game)
-    console.log(query)
     Emitter.once(qid, result => {
       delete QueryCache[difficulty][qid]
+      if ('error' in result) {
+        log.write(`${new Date().toISOString()} ${req.ip} MOVE_ERROR ${result.error}\n`)
+        res.status(400).json(result)
+        return
+      }
       let topMove = result.moveInfos[0]
       let wr = topMove.winrate
       let score = topMove.scoreLead

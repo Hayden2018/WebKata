@@ -28,7 +28,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         this.currentBoard = state.currentBoard;
         this.stoneGroup = state.stoneGroup;
         this.groupLife = state.groupLife;
-        this.groupTop = state.handicap;
+        this.groupTop = state.groupTop;
         this.moves = state.moves;
         this.captures = state.captures;
     }
@@ -55,15 +55,6 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
     this.preY = 0;
     this.preCapture = 0;
 
-    this._KO = (x, y) => {
-        let numMove = this.moves.length;
-        if (numMove > 6) {
-            let pos = convertCoordinate(x, y);
-            if (pos === this.moves[numMove - 2].position && this.moves[numMove - 1].captures === 1) return true;
-        }
-        return false;
-    }
-
     this._computeGroupLife = g => {
         let life = new Set();
         for (let i = 0; i < 19; ++i) {
@@ -89,24 +80,19 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         return true;
     }
 
-    this._restoreOpponentLife = (x, y) => {
-        let opponent = (this.current === 'B') ? 'W' : 'B';
-        if (x !== 0 && this.currentBoard[x-1][y] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x-1][y]);
-        if (x !== 18 && this.currentBoard[x+1][y] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x+1][y]);
-        if (y !== 0 && this.currentBoard[x][y-1] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x][y-1]);
-        if (y !== 18 && this.currentBoard[x][y+1] === opponent) this.groupLife[this.stoneGroup[x-1][y]] = this._computeGroupLife(this.stoneGroup[x][y+1]);
-    }
-
     this._tryMove = (x, y) => {
 
         // Remove captured stone if any
         let opponent = (this.current === 'B') ? 'W' : 'B';
         let oppoGroups = new Set();
+        let affectedGroups = new Set();
         let captures = 0;
         if (x !== 0 && this.currentBoard[x-1][y] === opponent) oppoGroups.add(this.stoneGroup[x-1][y]);
         if (x !== 18 && this.currentBoard[x+1][y] === opponent) oppoGroups.add(this.stoneGroup[x+1][y]);
         if (y !== 0 && this.currentBoard[x][y-1] === opponent) oppoGroups.add(this.stoneGroup[x][y-1]);
         if (y !== 18 && this.currentBoard[x][y+1] === opponent) oppoGroups.add(this.stoneGroup[x][y+1]);
+
+        // Prepare capture
         oppoGroups = Array.from(oppoGroups);
         oppoGroups.forEach(g => {
             this.groupLife[g] -= 1;
@@ -118,14 +104,36 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
                         this.stoneGroup[i][j] = -1;
                         this.currentBoard[i][j] = '_';
                         captures += 1;
-                        if (i !== 0 && this.currentBoard[i-1][j] === this.current) this.groupLife[this.stoneGroup[i-1][j]] += 1;
-                        if (i !== 18 && this.currentBoard[i+1][j] === this.current) this.groupLife[this.stoneGroup[i+1][j]] += 1;
-                        if (j !== 0 && this.currentBoard[i][j-1] === this.current) this.groupLife[this.stoneGroup[i][j-1]] += 1;
-                        if (j !== 18 && this.currentBoard[i][j+1] === this.current) this.groupLife[this.stoneGroup[i][j+1]] += 1;
+                        if (i !== 0 && this.currentBoard[i-1][j] === this.current) affectedGroups.add(this.stoneGroup[i-1][j]);
+                        if (i !== 18 && this.currentBoard[i+1][j] === this.current) affectedGroups.add(this.stoneGroup[i+1][j]);
+                        if (j !== 0 && this.currentBoard[i][j-1] === this.current) affectedGroups.add(this.stoneGroup[i][j-1]);
+                        if (j !== 18 && this.currentBoard[i][j+1] === this.current) affectedGroups.add(this.stoneGroup[i][j+1]);
                     }
                 }
-            } 
+            }
         });
+
+        // Handle KO
+        if (captures === 1) {
+            let numMove = this.moves.length;
+            let [px, py] = convertPosition(this.moves[numMove - 1].position);
+            let numLastCapture = this.moves[numMove - 1].captures[opponent] - this.moves[numMove - 2].captures[opponent];
+            if (numLastCapture === 1 && this.currentBoard[px][py] === '_') {
+                this.currentBoard[px][py] = opponent;
+                oppoGroups.forEach(g => {
+                    if (g in this.groupLife) this.groupLife[g] += 1;
+                    else {
+                        this.groupLife[g] = 1;
+                        this.stoneGroup[px][py] = g;
+                    }
+                });
+                return -1;
+            }
+        }
+
+        // Re-compute life of affected groups
+        affectedGroups = Array.from(affectedGroups);       
+        affectedGroups.forEach(g => {this.groupLife[g] = this._computeGroupLife(g)});
         
         // Attempt to perform the move and abort when invalid
         let life = 4;
@@ -142,7 +150,6 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         selfGroups = Array.from(selfGroups);
         selfGroups.sort((a, b) => this.groupLife[a] - this.groupLife[b]);
         selfGroups.reverse();
-        let groupLifeBackup = selfGroups.map(g => ({group: g, life: this.groupLife[g]}));
 
         for (let i = 0; i < selfGroups.length; ++i) {
             let g = selfGroups[i];
@@ -153,8 +160,8 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
                     this.groupLife[g] = this._computeGroupLife(g);
                 }
                 else {
-                    this._restoreOpponentLife(x, y);
-                    groupLifeBackup.forEach(b => {this.groupLife[b.group] = b.life});
+                    oppoGroups.forEach(g => {this.groupLife[g] += 1});
+                    selfGroups.forEach(g => {this.groupLife[g] = 1});
                     return -1;
                 } 
             }
@@ -169,7 +176,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
                 this.groupTop += 1;
             }
             else {
-                this._restoreOpponentLife(x, y);
+                oppoGroups.forEach(g => {this.groupLife[g] += 1});
                 return -1;
             }
         }
@@ -215,7 +222,6 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         if (this.waitConfirm) this.undo(0);
         if (x < 0 || y < 0 || x > 18 || y > 18) return false;
         if (this.currentBoard[x][y] !== '_') return false;
-        if (this._KO(x, y)) return false;
         let numCaptures = this._tryMove(x, y);
         if (numCaptures < 0) return false;
 
