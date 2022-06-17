@@ -68,15 +68,14 @@ const exitHandle = (e) => {
       let id = result.id
       Emitter.emit(id, result)
     }
-    catch {}
+    catch {
+      console.log(data)
+    }
   })
-
-  Engine[e].stderr.on('data', data => console.log('EE: ' + data))
 
   Engine[e].on('close', () => exitHandle(e))
   for (const q in QueryCache[e]) Engine[e].stdin.write(QueryCache[e][q])
 }
-
 
 
 for (const e in Engine) {
@@ -99,13 +98,13 @@ for (const e in Engine) {
       let id = result.id
       Emitter.emit(id, result)
     }
-    catch {}
+    catch {
+      console.log(data)
+    }
   })
 
   Engine[e].on('close', () => exitHandle(e))
 }
-
-
 
 Engine['3D'] = Engine['2D']
 Engine['5D'] = Engine['4D']
@@ -121,7 +120,11 @@ const app = express()
 const port = 3002
 
 app.use(express.json())
-app.use(express.static('public'))
+app.use(express.static('public', {
+  setHeaders: (_, path, __) => {
+    path.includes('index.html') && log.write(`${new Date().toISOString()} PAGE\n`)
+  }
+}))
 
 app.post('/api/create', (req, res) => {
   try {
@@ -141,14 +144,14 @@ app.post('/api/create', (req, res) => {
     Emitter.once(id, result => {
       delete QueryCache[difficulty][id]
       if ('error' in result) {
-        log.write(`${new Date().toISOString()} ${req.ip} CREATE_ERROR ${result.error}\n`)
+        log.write(`${new Date().toISOString()} ${req.ip} CREATE ERROR ${result.error}\n`)
         res.status(400).json(result)
         return
       }
       let topMove = result.moveInfos[0]
       let wr = topMove.winrate
       let score = topMove.scoreLead
-      log.write(`${new Date().toISOString()} ${req.ip} CREATE_${difficulty}\n`)
+      log.write(`${new Date().toISOString()} ${req.ip} CREATE ${difficulty}\n`)
       res.status(200).json({
         gid: id,
         wr: wr,
@@ -160,7 +163,7 @@ app.post('/api/create', (req, res) => {
   }
   catch (error) {
     res.status(400).send('Request Failed')
-    log.write(`${new Date().toISOString()} ${req.ip} CREATE_ERROR ${error.message}\n`)
+    log.write(`${new Date().toISOString()} ${req.ip} CREATE ERROR ${error.message}\n`)
   }
 })
 
@@ -173,7 +176,7 @@ app.post('/api/move', (req, res) => {
     Emitter.once(qid, result => {
       delete QueryCache[difficulty][qid]
       if ('error' in result) {
-        log.write(`${new Date().toISOString()} ${req.ip} MOVE_ERROR ${result.error}\n`)
+        log.write(`${new Date().toISOString()} ${req.ip} MOVE ERROR ${result.error}\n`)
         res.status(400).json(result)
         return
       }
@@ -184,7 +187,7 @@ app.post('/api/move', (req, res) => {
       if (topMove.move === 'pass') pass = true
       else [x, y] = convertPosition(topMove.move)
 
-      log.write(`${new Date().toISOString()} ${req.ip} MOVE_${difficulty}\n`)
+      log.write(`${new Date().toISOString()} ${req.ip} MOVE ${difficulty}\n`)
       setTimeout(() => res.status(200).json({
         x: x,
         y: y,
@@ -198,7 +201,7 @@ app.post('/api/move', (req, res) => {
   }
   catch (error) {
     res.status(400).send('Request Failed')
-    log.write(`${new Date().toISOString()} ${req.ip} MOVE_ERROR ${error.message}\n`)
+    log.write(`${new Date().toISOString()} ${req.ip} MOVE ERROR ${error.message}\n`)
   }
 })
 
@@ -217,7 +220,7 @@ app.post('/api/deadstones', async (req, res) => {
   }
   catch (error) {
     res.status(400).send('Request Failed')
-    log.write(`${new Date().toISOString()} ${req.ip} COUNT_ERROR ${error.message}\n`)
+    log.write(`${new Date().toISOString()} ${req.ip} COUNT ERROR ${error.message}\n`)
   }
 })
 

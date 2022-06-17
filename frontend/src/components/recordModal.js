@@ -99,7 +99,7 @@ function RecordModal({setShow, cfg}) {
     let sgf = getSGFString(bp, wp, state, game);
     let element = document.createElement('a');
     element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(sgf));
-    element.setAttribute('download', `${bp}_vs_${wp}.sgf`);
+    element.setAttribute('download', `${bp} vs ${wp}.sgf`);
     element.click();
   }
 
