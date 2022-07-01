@@ -114,7 +114,7 @@ function NewGameModal({setShow, createGame}) {
     setShow(false);
     let cfg = deepCopy(config);
     if (cfg.black === 'ai') cfg.blackName = `${t('ai')} (${t(config.blackDan)})`;
-    if (cfg.white === 'ai') cfg.whiteName = `${t('ai')} (${t(config.blackDan)})`;
+    if (cfg.white === 'ai') cfg.whiteName = `${t('ai')} (${t(config.whiteDan)})`;
     createGame(cfg);
   }
 

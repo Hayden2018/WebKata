@@ -1,6 +1,7 @@
 const process = require('process')
 const express = require('express')
 const fs = require('fs')
+const https = require('https')
 const EventEmitter = require('events')
 const { execFile } = require('child_process')
 const { v4: generateID } = require('uuid')
@@ -224,4 +225,12 @@ app.post('/api/deadstones', async (req, res) => {
   }
 })
 
-app.listen(port, '0.0.0.0', () => console.log(`Server listening on port ${port}`))
+app.listen(port, '0.0.0.0')
+
+var privateKey = fs.readFileSync('key.pem', 'utf-8')
+var certificate = fs.readFileSync('cert.pem', 'utf-8')
+
+https.createServer({
+  key: privateKey,
+  cert: certificate
+}, app).listen(443, '0.0.0.0')
