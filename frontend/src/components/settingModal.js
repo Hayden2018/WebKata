@@ -1,10 +1,11 @@
 import styled from 'styled-components'
-import { Button, DropDown, LineInput, OrderedSelector, Switch } from './uiComponent'
+import { Button, DropDown, HorizontalSelctor, LineInput, OrderedSelector, Switch } from './uiComponent'
 import { useState } from 'react'
 
 import blackStone from '../image/black_stone.png'
 import whiteStone from '../image/white_stone.png'
 import { deepCopy } from '../game/utils'
+import { useTranslation } from 'react-i18next'
 
 const Background = styled.div`
   height: 100vh;
@@ -61,26 +62,39 @@ const Stone = styled.img`
   margin-right : 15px;
 `
 
-const levels = [
-  {display:'1D', value:'1D'},
-  {display:'2D', value:'2D'},
-  {display:'3D', value:'3D'},
-  {display:'4D', value:'4D'},
-  {display:'5D', value:'5D'},
-  {display:'6D', value:'6D'},
-  {display:'7D', value:'7D'},
-  {display:'8D', value:'8D'},
-  {display:'9D', value:'9D'}
-]
-
-const rules = [
-  {display:'Chinese', value:'chinese'},
-  {display:'Japanese', value:'japanese'}
+const Languages = [
+  {display:'ENG', value:'en'},
+  {display:'中文', value:'zh'}
 ]
 
 function SettingModal({setShow, apply, current}) {
 
   const [config, setConfig] = useState(deepCopy(current));
+  const { t, i18n } = useTranslation();
+
+  const Rules = [
+    {display: t('cn_rule'), value:'chinese'},
+    {display: t('jp_rule'), value:'japanese'}
+  ]
+
+  const levels = [
+    {display:t('1D'), value:'1D'},
+    {display:t('2D'), value:'2D'},
+    {display:t('3D'), value:'3D'},
+    {display:t('4D'), value:'4D'},
+    {display:t('5D'), value:'5D'},
+    {display:t('6D'), value:'6D'},
+    {display:t('7D'), value:'7D'},
+    {display:t('8D'), value:'8D'},
+    {display:t('9D'), value:'9D'}
+  ]
+
+  function handleLanguage(lang) {
+    i18n.changeLanguage(lang);
+    localStorage.setItem('lang', lang);
+    if (config.black === 'ai') config.blackName = `${t('ai')} (${t(config.blackDan)})`;
+    if (config.white === 'ai') config.whiteName = `${t('ai')} (${t(config.whiteDan)})`;
+  }
 
   function handleApply() {
     setShow(false);
@@ -93,32 +107,35 @@ function SettingModal({setShow, apply, current}) {
     return (
       <Background>
         <Modal>
-          <Title>Setting</Title>
+          <Title>{t('setting')}</Title>
           <Side>
-            <Stone src={blackStone}/>Black
+            <Stone src={blackStone}/>{t('black')}
             {
               config.black === 'ai' ?
-              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v, blackName: `AI (${v})`})}  options={levels} initial={blackDan - 1}/> :
+              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v, blackName: `${t('ai')} (${t(v)})`})}  options={levels} initial={blackDan - 1}/> :
               <LineInput width='150px' defaultValue={config.blackName} onChange={e => setConfig({...config, blackName: e.target.value})} margin='35px 0px'/>
             }
           </Side>
           <Side>
-            <Stone src={whiteStone}/>White
+            <Stone src={whiteStone}/>{t('white')}
             {
               config.white === 'ai' ?
-              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v, whiteName: `AI (${v})`})}  options={levels} initial={whiteDan - 1}/> :
+              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v, whiteName: `${t('ai')} (${t(v)})`})}  options={levels} initial={whiteDan - 1}/> :
               <LineInput width='150px' defaultValue={config.whiteName} onChange={e => setConfig({...config, whiteName: e.target.value})} margin='35px 0px'/>
             }
           </Side>
           <Row>
-            Sound Effect<Switch margin='0px 15px' onChange={v => setConfig({...config, sound: v})} initial={config.sound}/>
+            {t('sound')}<Switch margin='0px 15px' onChange={v => setConfig({...config, sound: v})} initial={config.sound}/>
           </Row>
           <Row>
-            Rules<DropDown width='140px' margin='0px 15px' onChange={v => setConfig({...config, rules: v})} options={rules} initial={config.rules === 'japanese' ? rules[1] : rules[0]}/>
+            {t('language')}<HorizontalSelctor onChange={handleLanguage} initial={i18n.language} options={Languages} margin='0px 12px'/>
+          </Row>
+          <Row>
+            {t('rules')}<DropDown width='140px' margin='0px 15px' onChange={v => setConfig({...config, rules: v})} options={Rules} initial={config.rules === 'japanese' ? Rules[1] : Rules[0]}/>
           </Row>
           <FinalRow>
-            <Button margin='0px 18px' color='#A01010' fontSize='22px' onClick={() => setShow(false)}>Cancel</Button>
-            <Button margin='0px 18px' color='#10A010' fontSize='22px' onClick={handleApply}>Confirm</Button>
+            <Button margin='0px 18px' color='#A01010' fontSize='22px' onClick={() => setShow(false)}>{t('cancel')}</Button>
+            <Button margin='0px 18px' color='#10A010' fontSize='22px' onClick={handleApply}>{t('confirm')}</Button>
           </FinalRow>
         </Modal>
       </Background>
@@ -128,14 +145,17 @@ function SettingModal({setShow, apply, current}) {
     return (
       <Background>
         <Modal>
-          <Title>Setting</Title>
+          <Title>{t('setting')}</Title>
           <div style={{height: '30px'}}/>
           <Row>
-            Sound Effect<Switch margin='0px 15px' onChange={v => setConfig({...config, sound: v})} initial={config.sound}/>
+            {t('sound')}<Switch margin='0px 15px' onChange={v => setConfig({...config, sound: v})} initial={config.sound}/>
+          </Row>
+          <Row>
+            {t('language')}<HorizontalSelctor onChange={handleLanguage} initial={i18n.language} options={Languages} margin='0px 12px'/>
           </Row>
           <FinalRow>
-            <Button margin='0px 18px' color='#A01010' fontSize='22px' onClick={() => setShow(false)}>Cancel</Button>
-            <Button margin='0px 18px' color='#10A010' fontSize='22px' onClick={handleApply}>Confirm</Button>
+            <Button margin='0px 18px' color='#A01010' fontSize='22px' onClick={() => setShow(false)}>{t('cancel')}</Button>
+            <Button margin='0px 18px' color='#10A010' fontSize='22px' onClick={handleApply}>{t('confirm')}</Button>
           </FinalRow>
         </Modal>
       </Background>

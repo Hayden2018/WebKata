@@ -1,11 +1,13 @@
-import React from 'react'
+import React, { Suspense } from 'react'
 import ReactDOM from 'react-dom'
-import App from './App'
+import Loading from './loading'
+const App = React.lazy(() => import('./App'))
 
 ReactDOM.render(
   <React.StrictMode>
-    <App />
+    <Suspense fallback={<Loading/>}>
+      <App />
+    </Suspense>
   </React.StrictMode>,
   document.getElementById('root')
-);
-
+)

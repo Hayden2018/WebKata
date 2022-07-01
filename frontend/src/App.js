@@ -16,8 +16,11 @@ import { Button } from './components/uiComponent'
 
 import NewGameModal from './components/newGameModal'
 import RecordModal from './components/recordModal'
-import { convertCoordinate, getStateJSON } from './game/utils'
+import { convertCoordinate, convertPosition } from './game/utils'
 import SettingModal from './components/settingModal'
+
+import i18n from './localizer'
+import { useTranslation } from 'react-i18next'
 
 
 const TopSection = styled.div`
@@ -29,13 +32,12 @@ const TopSection = styled.div`
 
 const Title = styled.div`
   display: inline-block;
-  vertical-align: middle;
+  vertical-align: bottom;
   text-align: center;
   font-size: 20px;
-  white-space: pre-line;
   width: calc(100% - 398px);
 
-  margin-top: ${p => p.lines === 'double' ? '5px' : '15px'};
+  margin-top: ${p => p.len > 15 ? '6px' : '16px'};
 `
 
 const TopLeft = styled.div`
@@ -96,14 +98,28 @@ const Icon = styled.img`
   margin-right: 8px;
 `
 
+var onMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
 var game = null;
 var cid = null;
 var human = null;
 var difficulty = null;
 var result = null;
-var blackName = null;
-var whiteName = null;
-var onMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+var blackName = 'Name';
+var whiteName = 'Name';
+
+var save = localStorage.getItem('save');
+var lang = localStorage.getItem('lang') || 'en';
+if (save) {
+  save = JSON.parse(save);
+  cid = save.cid;
+  human = save.human;
+  difficulty = save.difficulty;
+  whiteName = save.wplayer;
+  blackName = save.bplayer;
+}
+
+i18n.changeLanguage(lang);
 
 export default function App() {
 
@@ -111,54 +127,65 @@ export default function App() {
   const [showRecord, setShowRecord] = useState(false);
   const [showSetting, setShowSetting] = useState(false);
   const [state, setState] = useState('');
-  const [title, setTitle] = useState('New Game');
+  const [title, setTitle] = useState('new_game');
   const [bmove, setBmove] = useState('');
   const [wmove, setWmove] = useState('');
-  const [bplayer, setBplayer] = useState('Name');
-  const [wplayer, setWplayer] = useState('Name');
+  const [bplayer, setBplayer] = useState(blackName);
+  const [wplayer, setWplayer] = useState(whiteName);
 
-  function moveUpdate(side, x, y, pass) {
-    if (side === 'B') {
+  const { t } = useTranslation();
+
+  function moveUpdateUI(current, x, y, pass) {
+    if (current === 'B') {
       setBmove('');
-      if (pass) setWmove('Pass');
+      if (pass) setWmove('pass');
       else setWmove(convertCoordinate(x, y));
-      setTitle('Black Turn');
+      setTitle('black_turn');
     }
     else {
       setWmove('');
-      if (pass) setBmove('Pass');
+      if (pass) setBmove('pass');
       else setBmove(convertCoordinate(x, y));
-      setTitle('White Turn');
+      setTitle('white_turn');
     }
   }
 
   function showScore(scores) {
     setState('scoring');
-    setBmove(scores['B'] + ' points');
-    setWmove(scores['W'] + ' points');
+    setBmove(scores['B']);
+    setWmove(scores['W']);
     result = scores['B'] - scores['W'];
   }
 
   function scoreComplete() {
     setState('');
     localStorage.removeItem('save');
-    if (result > 0) setTitle('Black Wins');
-    else setTitle('White Wins');
+    if (result > 0) setTitle('black_win');
+    else setTitle('white_win');
   }
 
   async function engineMove(g, x, y) {
-    g.pauseInput();
-    moveUpdate(g.current, x, y);
-    let { x: ex, y: ey, pass, info } = await API.playMove(cid, difficulty, g);
-    if (pass) g.pass();
-    else {
-      g.playMove(ex, ey, info);
-      let state = g.getStateJSON();
-      let save = JSON.stringify({cid: cid, human: human, bplayer: blackName, wplayer: whiteName, difficulty: difficulty, state: state});
-      localStorage.setItem('save', save);
+    try {
+      g.pauseInput();
+      moveUpdateUI(g.current, x, y);
+      let { x: ex, y: ey, pass, info } = await API.playMove(cid, difficulty, g);
+      if (pass) g.pass();
+      else {
+        g.playMove(ex, ey, info);
+        let state = g.getStateJSON();
+        let save = JSON.stringify({cid: cid, human: human, bplayer: blackName, wplayer: whiteName, difficulty: difficulty, state: state});
+        localStorage.setItem('save', save);
+      }
+      moveUpdateUI(g.current, ex, ey, pass);
+      g.resumeInput();
     }
-    moveUpdate(g.current, ex, ey, pass);
-    g.resumeInput();
+    catch (error) {
+      alert('Cannot connect to server. Please check your network and try again');
+      g.undo(1);
+      g.resumeInput();
+      let [ex, ey] = convertPosition(g.moves[g.moves.length - 1].position);
+      moveUpdateUI(g.current, ex, ey);
+    }
   }
 
   async function pass() {
@@ -166,20 +193,20 @@ export default function App() {
       let end = game.pass();
       game.pauseInput();
       if (end) {
-        setTitle('Click\nDeadstones');
+        setTitle('remove_dead');
         await game.estimateScore(showScore);
         return;
       }
-      moveUpdate(game.current, 0, 0, true);
+      moveUpdateUI(game.current, 0, 0, true);
       let { x: ex, y: ey, pass } = await API.playMove(cid, difficulty, game);
       if (pass) {
         game.pass();
-        setTitle('Click\nDeadstones');
+        setTitle('remove_dead');
         await game.estimateScore(showScore);
         return;
       }
       else game.playMove(ex, ey);
-      moveUpdate(game.current, ex, ey, pass);
+      moveUpdateUI(game.current, ex, ey, pass);
       game.resumeInput();
     }
   }
@@ -188,15 +215,15 @@ export default function App() {
     localStorage.removeItem('save');
     game.pauseInput();
     if (human === 'B') {
-      setState('W+R');
-      setTitle('White Win');
-      setBmove('Resign');
+      setState('');
+      setTitle('white_win');
+      setBmove('resign');
       setWmove('');
     }
     if (human === 'W') {
-      setState('B+R');
-      setTitle('Black Win');
-      setWmove('Resign');
+      setState('');
+      setTitle('black_win');
+      setWmove('resign');
       setBmove('');
     }
   }
@@ -210,29 +237,37 @@ export default function App() {
     let c = document.getElementById('board');
     let volume = game.moveSound.volume;
     
-    setBplayer(blackName);
-    setWplayer(whiteName);
-    setBmove('');
-    setWmove('');
-    setState('active');
-    setTitle('Black Turn');
+    try {
 
-    game = new Game(cfg.komi, cfg.handicap, cfg.rules);
-    game.moveSound.volume = volume;
-    game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
-    game.bindMoveHandler(engineMove);
-    game.pauseInput();
+      setBplayer(blackName);
+      setWplayer(whiteName);
+      setBmove('');
+      setWmove('');
+      setState('active');
+      setTitle('black_turn');
 
-    let { gid, wr, score } = await API.createGame(cfg.rules, difficulty, cfg.komi, cfg.handicap);
-    game.initialScore = score;
-    game.initialWr = wr;
-    cid = gid;
-    if (human !== game.current) {
-      let { x, y, info } = await API.playMove(cid, difficulty, game);
-      game.playMove(x, y, info);
+      let { gid, wr, score } = await API.createGame(cfg.rules, difficulty, cfg.komi, cfg.handicap);
+
+      game = new Game(cfg.komi, cfg.handicap, cfg.rules);
+      game.moveSound.volume = volume;
+      game.initialScore = score;
+      game.initialWr = wr;
+      game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
+      game.bindMoveHandler(engineMove);
+      game.pauseInput();
+
+      cid = gid;
+      if (human !== game.current) {
+        let { x, y, info } = await API.playMove(cid, difficulty, game);
+        game.playMove(x, y, info);
+      }
+      game.resumeInput();
+
     }
-
-    game.resumeInput();
+    catch (error) {
+      alert('Cannot connect to server. Check your network and try again');
+      window.location.reload();
+    }
   }
 
   function getSetting() {
@@ -264,7 +299,11 @@ export default function App() {
   }
 
   function undoMove() {
-    if (game.current === human && state === 'active') game.undo(2);
+    if (game.current === human && state === 'active') {
+      game.undo(2);
+      let [ex, ey] = convertPosition(game.moves[game.moves.length - 1].position);
+      moveUpdateUI(game.current, ex, ey);
+    }
   }
 
   function confirmMove(confirm) {
@@ -275,27 +314,18 @@ export default function App() {
 
   useEffect(() => {
     let c = document.getElementById('board');
-    let save = localStorage.getItem('save');
-    if (save) {
-      save = JSON.parse(save);
-      cid = save.cid;
-      human = save.human;
-      difficulty = save.difficulty;
-      whiteName = save.wplayer;
-      blackName = save.bplayer;
+    if (cid) {
       game = new Game(0, 0, 0, save.state);
       game.bindMoveHandler(engineMove);
       game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
-      setBplayer(blackName);
-      setWplayer(whiteName);
-      setState('active');
       let numMoves = save.state.moves.length;
+      setState('active');
       if (game.current === 'B') {
-        setTitle('Black Turn');
+        setTitle('black_turn');
         numMoves && setWmove(save.state.moves[numMoves - 1].position);
       }
       else {
-        setTitle('White Turn');
+        setTitle('white_turn');
         numMoves && setBmove(save.state.moves[numMoves - 1].position);
       }
     }
@@ -304,7 +334,9 @@ export default function App() {
       game.mountCanvas(c, window.innerWidth < 800 ? 540 : 620, onMobile);
       game.pauseInput();
     }
+    // For handle move confirm or cancel due to illegal position
     document.addEventListener('request-confirm', () => setState('moving'));
+    document.addEventListener('cancel-confirm', () => setState('active'));
   }, [])
 
   return (
@@ -313,16 +345,22 @@ export default function App() {
         <TopLeft>
           <Stone src={bs}/>
           <Side>
-            <div>Black {bmove && `- ${bmove}`}</div>
+            <div>
+              {t('black')}
+              {bmove && ' - ' + (state === 'scoring' ? bmove + t('_points') : t(bmove))}
+            </div>
             <div>{bplayer}</div>
           </Side>
         </TopLeft>
-        <Title lines={title.length > 15 ? 'double' : 'single'}>
-          {title}
+        <Title len={t(title).length}>
+          {t(title)}
         </Title>
         <TopRight>
           <Side>
-            <div>{wmove && `${wmove} -`} White</div>
+            <div>
+              {wmove && (state === 'scoring' ? wmove + t('_points') : t(wmove)) + ' - '}
+              {t('white')}
+            </div>
             <div>{wplayer}</div>
           </Side>
           <Stone src={ws}/>
@@ -332,30 +370,30 @@ export default function App() {
       <BoardSection>
         <canvas id='board' style={{margin: state ? 'auto' : '10px auto'}}/>
         <MenuSection>
-          { state === 'active' && <Button margin='5px 10px 0px' color='#A01010' onClick={resign}>Resign</Button> }
-          { state === 'active' && <Button margin='5px 10px 0px' color='#10A010' onClick={pass}>Pass</Button> }
-          { state === 'moving' && <Button margin='5px 10px 0px' color='#A01010' onClick={() => confirmMove(false)}>Cancel</Button> }
-          { state === 'moving' && <Button margin='5px 10px 0px' color='#10A010' onClick={() => confirmMove(true)}>Confirm</Button> }
-          { state === 'scoring' && <Button margin='5px 10px 0px' color='#10A010' onClick={scoreComplete}>Confirm</Button> }
+          { state === 'active' && <Button margin='5px 10px 0px' color='#A01010' onClick={resign}>{t('resign')}</Button> }
+          { state === 'active' && <Button margin='5px 10px 0px' color='#10A010' onClick={pass}>{t('pass')}</Button> }
+          { state === 'moving' && <Button margin='5px 10px 0px' color='#A01010' onClick={() => confirmMove(false)}>{t('cancel')}</Button> }
+          { state === 'moving' && <Button margin='5px 10px 0px' color='#10A010' onClick={() => confirmMove(true)}>{t('confirm')}</Button> }
+          { state === 'scoring' && <Button margin='5px 10px 0px' color='#10A010' onClick={scoreComplete}>{t('confirm')}</Button> }
         </MenuSection>
       </BoardSection>
 
       <MenuSection>
         { (state || cid) && 
           <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={undoMove}>
-            <Icon src={undoIcon}/>Undo
+            <Icon src={undoIcon}/>{t('undo')}
           </Button> 
         }
         <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => setShowNew(true)}>
-          <Icon src={addIcon}/>New Game
+          <Icon src={addIcon}/>{t('new_game')}
         </Button>
         { (state || cid) &&
           <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => setShowRecord(true)}>
-            <Icon src={menuIcon}/>Records
+            <Icon src={menuIcon}/>{t('records')}
           </Button> 
         }
         <Button height='48px' width='40%' fontSize='18px' margin='8px' onClick={() => setShowSetting(true)}>
-          <Icon src={settingIcon}/>Setting
+          <Icon src={settingIcon}/>{t('setting')}
         </Button>
       </MenuSection>
 

@@ -253,3 +253,57 @@ export function Switch({initial, onChange, margin}) {
     </SwitchBase>
   )
 }
+
+// Horizontal Tab
+const HorizontalBase = styled.div`
+  display: inline-block;
+  width: fit-content;
+  height: fit-content;
+  padding: 5px 3px;
+  border-radius: 5px;
+  background-color: #ECECEC;
+  margin: 0px 10px;
+  cursor: pointer;
+
+  font-size: ${p => p.size || '16px'};
+  margin: ${p => p.margin || '0px'};
+`
+
+const HorizontalTab = styled.div`
+  display: inline-block;
+  width: fit-content;
+  height: fit-content;
+  padding: 0px 5px;
+  margin: 0px 3px;
+  border-radius: 4px;
+  color: #383838;
+  background-color: transparent;
+
+  line-height: 1.8em;
+
+  &.selected {
+    background-color: #383838;
+    color: white;
+  }
+`
+
+export function HorizontalSelctor({options, initial, onChange, size, margin}) {
+
+  const [current, setCurrent] = useState(initial);
+  const handleClick = value => {
+    setCurrent(value);
+    onChange(value);
+  }
+
+  return (
+    <HorizontalBase size={size} margin={margin}>
+      {
+        options.map(opt => 
+          <HorizontalTab className={current === opt.value && 'selected'} onClick={() => handleClick(opt.value)} key={opt.value}>
+            {opt.display}
+          </HorizontalTab>
+        )
+      }
+    </HorizontalBase>
+  )
+}

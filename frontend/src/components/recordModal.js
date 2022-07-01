@@ -1,9 +1,9 @@
 import styled from 'styled-components'
 import Plot from 'react-plotly.js'
 import { Button } from './uiComponent'
+import { useTranslation } from 'react-i18next'
 
 import getSGFString from '../game/sgf'
-
 
 const Background = styled.div`
   height: 100vh;
@@ -46,6 +46,8 @@ const Info = styled.div`
 
 function RecordModal({setShow, cfg}) {
 
+  const { t, i18n } = useTranslation();
+
   let { bp, wp, state, game } = cfg;
 
   let i = 0;
@@ -70,8 +72,8 @@ function RecordModal({setShow, cfg}) {
   }
 
   let data = [
-    {x: x, y: score, type: 'line', name: 'Score (Black)'},
-    {x: x, y: wr, type: 'line', name: 'Win rate (Black)', yaxis: 'y2'}
+    {x: x, y: score, type: 'line', name: `${t('score')} (${t('black')})`},
+    {x: x, y: wr, type: 'line', name: `${t('wr')} (${t('black')})`, yaxis: 'y2'}
   ]
 
   let layout = {
@@ -81,19 +83,19 @@ function RecordModal({setShow, cfg}) {
     legend: {x: 0, y: -0.4},
     xaxis: {title: 'Steps'},
     yaxis: {
-      title: 'Black Score',
+      title: t('score'),
       range: [- maxScore - 2, maxScore + 2]
     },
     yaxis2: {
       side: 'right',
-      title: 'Win Rate',
+      title: t('wr'),
       range: [0, 1],
       overlaying: 'y'
     }
   }
 
   let lastScore = score[score.length - 1].toFixed(1);
-  let displayScore = lastScore > 0 ? 'B+ ' + lastScore : 'W+ ' + (-lastScore);
+  let displayScore = lastScore > 0 ? 'B + ' + lastScore : 'W + ' + (-lastScore);
 
   function download() {
     let sgf = getSGFString(bp, wp, state, game);
@@ -106,17 +108,17 @@ function RecordModal({setShow, cfg}) {
   return (
     <Background>
       <Modal>
-        <Title>Game Record</Title>
+        <Title>{t('game_record')}</Title>
         <Plot data={data} layout={layout} config={{staticPlot: true}}/>
         <Info>
-          <div>Black Win Rate:  {wr[wr.length - 1].toFixed(3)}</div>
-          <div>Estimated Score:  {displayScore}</div>
+          <div>{t('black_wr')}:  {wr[wr.length - 1].toFixed(3)}</div>
+          <div>{t('estimated_score')}:  {displayScore}</div>
         </Info>
         <Button margin='20px auto' color='#10A010' fontSize='22px' width='250px' height='45px' onClick={download}>
-          Download SGF
+          {t('download_sgf')}
         </Button>
         <Button margin='20px auto' color='#A01010' fontSize='22px' width='250px' height='45px' onClick={() => setShow(false)}>
-          Back
+          {t('back')}
         </Button>
       </Modal>
     </Background>

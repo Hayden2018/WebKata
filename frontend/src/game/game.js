@@ -192,6 +192,59 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         this.playMove(x, y, {}, true);
     }
 
+    this._drawScore = (deadstones) => {
+        this.refreshCanvas();
+        let board = convertBoardNumeric(this.currentBoard);
+        deadstones.forEach(pos => {
+            let [x, y] = convertPosition(pos);
+            board[x][y] = 0;
+        })
+
+        let area = influence.map(board, {discrete: true, maxDistance: 7});
+        let scores = {'B': 0, 'W': this.komi};
+        let ctx = this.canvas.getContext('2d');
+        for (let i = 0; i < 19; ++i) {
+            for (let j = 0; j < 19; ++j) {
+                if (area[i][j] === 1) {
+                    if (this.rules === 'japanese') {
+                        if (this.currentBoard[i][j] === 'W') scores['B'] += 2;
+                        if (this.currentBoard[i][j] === '_') scores['B'] += 1; 
+                    }
+                    if (this.rules === 'chinese') scores['B'] += 1;
+                    if (this.currentBoard[i][j] !== 'B') {
+                        let x = i * 0.052 * this.size + 0.032 * this.size;
+                        let y = j * 0.052 * this.size + 0.032 * this.size;
+                        ctx.beginPath();
+                        ctx.fillStyle = '#181818';
+                        ctx.arc(x, y, this.size * 0.007, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+                }
+                if (area[i][j] === -1) {
+                    if (this.rules === 'japanese') {
+                        if (this.currentBoard[i][j] === 'B') scores['W'] += 2;
+                        if (this.currentBoard[i][j] === '_') scores['W'] += 1; 
+                    }
+                    if (this.rules === 'chinese') scores['W'] += 1;
+                    if (this.currentBoard[i][j] !== 'W') {
+                        let x = i * 0.052 * this.size + 0.032 * this.size;
+                        let y = j * 0.052 * this.size + 0.032 * this.size;
+                        ctx.beginPath();
+                        ctx.fillStyle = '#f5f5f5';
+                        ctx.arc(x, y, this.size * 0.007, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+                }
+            }
+        }
+
+        if (this.rules === 'japanese') {
+            scores['B'] += this.captures['B'];
+            scores['W'] += this.captures['W'];
+        }
+        return scores;
+    }
+
     this.bindMoveHandler = handler => {
         this._moveHandler = handler;
     }
@@ -219,11 +272,25 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
     }
 
     this.playMove = (x, y, info = {}, fromUI = false) => {
+
+        let numCaptures = 0;
         if (this.waitConfirm) this.undo(0);
-        if (x < 0 || y < 0 || x > 18 || y > 18) return false;
-        if (this.currentBoard[x][y] !== '_') return false;
-        let numCaptures = this._tryMove(x, y);
-        if (numCaptures < 0) return false;
+
+        try {
+            let error = new Error('IllegalMove');
+            if (x < 0 || y < 0 || x > 18 || y > 18) throw error;
+            if (this.currentBoard[x][y] !== '_') throw error;
+            numCaptures = this._tryMove(x, y);
+            if (numCaptures < 0) throw error;
+        }
+        catch (error) {
+            if (this.waitConfirm) {
+                this.undo(0);
+                this.waitConfirm = false;
+                document.dispatchEvent(new Event('cancel-confirm'));
+            }
+            return false;
+        }
 
         if (fromUI && this.requireMoveConfirm) {
             let ctx = this.canvas.getContext('2d');
@@ -285,7 +352,6 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
             this.current = (this.current === 'B') ? 'W' : 'B';
             if (fromUI) this._moveHandler(this, x, y);
         }
-
         return true;
     }
 
@@ -307,6 +373,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
             this.stoneGroup = deepCopy(last.groupState);
             this.groupLife = deepCopy(last.lifeState);
         }
+        if (step % 2 === 1) this.current = this.current === 'B' ? 'W' : 'B';
         this.refreshCanvas();
         return true;
     }
@@ -348,69 +415,22 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         this.passSound.play();
         this.refreshCanvas();
         this.current = (this.current === 'B') ? 'W' : 'B';
-        if (this.moves.length >= 2) {
-            return this.moves[this.moves.length - 2].position === 'pass';
-        }
+        
+        if (this.moves.length >= 2) return this.moves[this.moves.length - 2].position === 'pass';
         else return false;
-    }
-
-    this._drawScore = (deadstones) => {
-        this.refreshCanvas();
-        let board = convertBoardNumeric(this.currentBoard);
-        deadstones.forEach(pos => {
-            let [x, y] = convertPosition(pos);
-            board[x][y] = 0;
-        })
-
-        let area = influence.map(board, {discrete: true, maxDistance: 7});
-        let scores = {'B': 0, 'W': this.komi};
-        let ctx = this.canvas.getContext('2d');
-        for (let i = 0; i < 19; ++i) {
-            for (let j = 0; j < 19; ++j) {
-                if (area[i][j] === 1) {
-                    if (this.rules === 'japanese') {
-                        if (this.currentBoard[i][j] === 'W') scores['B'] += 2;
-                        if (this.currentBoard[i][j] === '_') scores['B'] += 1; 
-                    }
-                    if (this.rules === 'chinese') scores['B'] += 1;
-                    if (this.currentBoard[i][j] !== 'B') {
-                        let x = i * 0.052 * this.size + 0.032 * this.size;
-                        let y = j * 0.052 * this.size + 0.032 * this.size;
-                        ctx.beginPath();
-                        ctx.fillStyle = '#181818';
-                        ctx.arc(x, y, this.size * 0.007, 0, 2 * Math.PI);
-                        ctx.fill();
-                    }
-                }
-                if (area[i][j] === -1) {
-                    if (this.rules === 'japanese') {
-                        if (this.currentBoard[i][j] === 'B') scores['W'] += 2;
-                        if (this.currentBoard[i][j] === '_') scores['W'] += 1; 
-                    }
-                    if (this.rules === 'chinese') scores['W'] += 1;
-                    if (this.currentBoard[i][j] !== 'W') {
-                        let x = i * 0.052 * this.size + 0.032 * this.size;
-                        let y = j * 0.052 * this.size + 0.032 * this.size;
-                        ctx.beginPath();
-                        ctx.fillStyle = '#f5f5f5';
-                        ctx.arc(x, y, this.size * 0.007, 0, 2 * Math.PI);
-                        ctx.fill();
-                    }
-                }
-            }
-        }
-
-        if (this.rules === 'japanese') {
-            scores['B'] += this.captures['B'];
-            scores['W'] += this.captures['W'];
-        }
-        return scores;
     }
 
     this.estimateScore = async (scoreHandler) => {
         let board = convertBoardNumeric(this.currentBoard);
-        let { deadstones } = await API.removeDead(board);
-        deadstones = new Set(deadstones);
+        let deadstones = new Set();
+        try {
+            let { vertices } = await API.removeDead(board);
+            deadstones = new Set(vertices);
+        }
+        catch (error) {
+            // Manual deadstones removal
+        }
+        
         let scores = this._drawScore(deadstones);
         scoreHandler(scores);
 
@@ -432,7 +452,6 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
                     else deadstones.add(pos);
                 }
             }
-
             let scores = this._drawScore(deadstones);
             scoreHandler(scores);            
         }

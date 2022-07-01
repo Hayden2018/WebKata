@@ -215,7 +215,7 @@ app.post('/api/deadstones', async (req, res) => {
     })
     log.write(`${new Date().toISOString()} ${req.ip} COUNT\n`)
     res.status(200).json({
-      deadstones: vertices
+      vertices: vertices
     })
   }
   catch (error) {
