@@ -3,7 +3,7 @@ backend/node_modules/
 backend/public/
 backend/katago-v1.10.0/
 backend/katago-v1.10.0-eigen/
-backend/service.log
 backend/cert.pem
 backend/csr.pem
 backend/key.pem
+*.log

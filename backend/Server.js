@@ -1,7 +1,7 @@
 const process = require('process')
 const express = require('express')
+const http = require ('http')
 const fs = require('fs')
-const https = require('https')
 const EventEmitter = require('events')
 const { execFile } = require('child_process')
 const { v4: generateID } = require('uuid')
@@ -34,12 +34,17 @@ Engine['6D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_exampl
 Engine['8D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b20c256-12900.bin.gz'])
 
 process.chdir('../')
-log = fs.createWriteStream('service.log', {flags : 'a'})
+prodLog = fs.createWriteStream('prod.log', {flags : 'a'})
+testLog = fs.createWriteStream('test.log', {flags : 'a'})
+
+function log(port, content) {
+  if (port === 80) prodLog.write(content)
+  else testLog.write(content)
+}
 
 const exitHandle = (e) => {
 
-  console.log(`Engine ${e} accidentally exited`)
-  log.write(`${new Date().toISOString()} Engine ${e} accidentally exited\n`)
+  console.log(`${new Date().toISOString()} Engine ${e} accidentally exited`)
 
   if (['1D', '2D'].includes(e)) process.chdir('./katago-v1.10.0-eigen')
   if (['4D', '6D', '8D'].includes(e)) process.chdir('./katago-v1.10.0')
@@ -70,7 +75,7 @@ const exitHandle = (e) => {
       Emitter.emit(id, result)
     }
     catch {
-      console.log(data)
+      // Should not enter here
     }
   })
 
@@ -100,7 +105,7 @@ for (const e in Engine) {
       Emitter.emit(id, result)
     }
     catch {
-      console.log(data)
+      // Should not enter here
     }
   })
 
@@ -118,16 +123,19 @@ QueryCache['7D'] = QueryCache['6D']
 QueryCache['9D'] = QueryCache['8D']
 
 const app = express()
-const port = 3002
 
+app.use('/', (req, res, next) => {
+  let port = req.socket.localPort
+  let page = req.path === '/' || req.path === '/index.html'
+  if (page) log(port, `${new Date().toISOString()} ${req.ip} PAGE\n`)
+  next()
+})
+
+app.use(express.static('public'))
 app.use(express.json())
-app.use(express.static('public', {
-  setHeaders: (_, path, __) => {
-    path.includes('index.html') && log.write(`${new Date().toISOString()} PAGE\n`)
-  }
-}))
 
 app.post('/api/create', (req, res) => {
+  let port = req.socket.localPort
   try {
     let id = generateID()
     let { rules, difficulty, komi, handicap } = req.body
@@ -145,14 +153,14 @@ app.post('/api/create', (req, res) => {
     Emitter.once(id, result => {
       delete QueryCache[difficulty][id]
       if ('error' in result) {
-        log.write(`${new Date().toISOString()} ${req.ip} CREATE ERROR ${result.error}\n`)
+        log(port, `${new Date().toISOString()} ${req.ip} CREATE ERROR ${result.error}\n`)
         res.status(400).json(result)
         return
       }
       let topMove = result.moveInfos[0]
       let wr = topMove.winrate
       let score = topMove.scoreLead
-      log.write(`${new Date().toISOString()} ${req.ip} CREATE ${difficulty}\n`)
+      log(port, `${new Date().toISOString()} ${req.ip} CREATE ${difficulty}\n`)
       res.status(200).json({
         gid: id,
         wr: wr,
@@ -164,11 +172,12 @@ app.post('/api/create', (req, res) => {
   }
   catch (error) {
     res.status(400).send('Request Failed')
-    log.write(`${new Date().toISOString()} ${req.ip} CREATE ERROR ${error.message}\n`)
+    log(port, `${new Date().toISOString()} ${req.ip} CREATE ERROR ${error.message}\n`)
   }
 })
 
 app.post('/api/move', (req, res) => {
+  let port = req.socket.localPort
   try {
     let { game } = req.body
     let difficulty = game.difficulty
@@ -177,7 +186,7 @@ app.post('/api/move', (req, res) => {
     Emitter.once(qid, result => {
       delete QueryCache[difficulty][qid]
       if ('error' in result) {
-        log.write(`${new Date().toISOString()} ${req.ip} MOVE ERROR ${result.error}\n`)
+        log(port, `${new Date().toISOString()} ${req.ip} MOVE ERROR ${result.error}\n`)
         res.status(400).json(result)
         return
       }
@@ -188,7 +197,7 @@ app.post('/api/move', (req, res) => {
       if (topMove.move === 'pass') pass = true
       else [x, y] = convertPosition(topMove.move)
 
-      log.write(`${new Date().toISOString()} ${req.ip} MOVE ${difficulty}\n`)
+      log(port, `${new Date().toISOString()} ${req.ip} MOVE ${difficulty}\n`)
       setTimeout(() => res.status(200).json({
         x: x,
         y: y,
@@ -202,11 +211,12 @@ app.post('/api/move', (req, res) => {
   }
   catch (error) {
     res.status(400).send('Request Failed')
-    log.write(`${new Date().toISOString()} ${req.ip} MOVE ERROR ${error.message}\n`)
+    log(port, `${new Date().toISOString()} ${req.ip} MOVE ERROR ${error.message}\n`)
   }
 })
 
 app.post('/api/deadstones', async (req, res) => {
+  let port = req.socket.localPort
   try {
     let { board } = req.body
     let vertices = await deadstones.guess(board, {finished: true, iterations: 200})
@@ -214,23 +224,17 @@ app.post('/api/deadstones', async (req, res) => {
       let [y, x] = v
       return convertCoordinate(x, y)
     })
-    log.write(`${new Date().toISOString()} ${req.ip} COUNT\n`)
+    log(port, `${new Date().toISOString()} ${req.ip} COUNT\n`)
     res.status(200).json({
       vertices: vertices
     })
   }
   catch (error) {
     res.status(400).send('Request Failed')
-    log.write(`${new Date().toISOString()} ${req.ip} COUNT ERROR ${error.message}\n`)
+    log(port, `${new Date().toISOString()} ${req.ip} COUNT ERROR ${error.message}\n`)
   }
 })
 
-app.listen(port, '0.0.0.0')
-
-var privateKey = fs.readFileSync('key.pem', 'utf-8')
-var certificate = fs.readFileSync('cert.pem', 'utf-8')
-
-https.createServer({
-  key: privateKey,
-  cert: certificate
-}, app).listen(443, '0.0.0.0')
+app.listen(80, '0.0.0.0')
+app.listen(3002, '0.0.0.0')
+console.log('Server Online')
