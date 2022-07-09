@@ -285,8 +285,7 @@ export default function Game(komi=6.5, handicap=0, rules='japanese', state=null)
         }
         catch (error) {
             if (this.waitConfirm) {
-                this.undo(0);
-                this.waitConfirm = false;
+                document.dispatchEvent(new CustomEvent('confirm-move', {detail: {confirm: false}}));
                 document.dispatchEvent(new Event('cancel-confirm'));
             }
             return false;

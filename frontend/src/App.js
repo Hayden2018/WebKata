@@ -36,6 +36,7 @@ const Title = styled.div`
   text-align: center;
   font-size: 20px;
   width: calc(100% - 398px);
+  white-space: pre-line;
 
   margin-top: ${p => p.len > 15 ? '6px' : '16px'};
 `
@@ -159,6 +160,7 @@ export default function App() {
 
   function scoreComplete() {
     setState('');
+    game.pauseInput();
     localStorage.removeItem('save');
     if (result > 0) setTitle('black_win');
     else setTitle('white_win');
