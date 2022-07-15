@@ -39,5 +39,7 @@
   "_points": " points",
   "black_win": "Black Win",
   "white_win": "White Win",
-  "remove_dead": "Click\nDeadstones"
+  "remove_dead": "Click\nDeadstones",
+  "connect_error": "Cannot contact server. Please check your connection",
+  "resign_confirm": "Are you sure to resign?"
 }

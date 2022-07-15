@@ -191,7 +191,7 @@ const Arrow = styled.img`
 
 export function OrderedSelector({options, initial, onChange, width, margin}) {
   
-  const [current, setCurrent] = useState(initial);
+  const [current, setCurrent] = useState(options.findIndex(opt => opt.value === initial));
   const increment = () => {
     if (current + 1 < options.length) {
       onChange(options[current + 1].value);

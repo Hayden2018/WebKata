@@ -62,7 +62,7 @@ const Stone = styled.img`
   margin-right : 15px;
 `
 
-function NewGameModal({setShow, createGame}) {
+function NewGameModal({setShow, createGame, cfg}) {
 
   const { t } = useTranslation();
 
@@ -89,15 +89,9 @@ function NewGameModal({setShow, createGame}) {
   ]
 
   const [config, setConfig] = useState({
-    black: 'player',
+    ...cfg,
     blackName: t('player'),
-    blackDan: '2D',
-    white: 'ai',
-    whiteName: t('player'),
-    whiteDan: '2D',
-    komi: 6.5,
-    handicap: 0,
-    rules: 'japanese'
+    whiteName: t('player')
   })
 
   useEffect(() => {
@@ -118,6 +112,8 @@ function NewGameModal({setShow, createGame}) {
     createGame(cfg);
   }
 
+  console.log(config)
+
   return (
     <Background>
       <Modal>
@@ -126,7 +122,7 @@ function NewGameModal({setShow, createGame}) {
           <Stone src={blackStone}/>{t('black')}
           {
             config.black === 'ai' ?
-            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v})}  options={levels} initial={1}/> :
+            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v})}  options={levels} initial={config.blackDan}/> :
             <LineInput width='150px' defaultValue={config.blackName} onChange={e => setConfig({...config, blackName: e.target.value})} margin='35px 0px'/>
           }
           <DropDown width='170px'  onChange={v => setConfig({...config, black: v})} options={roles} initial={config.black === 'ai' ? roles[1] : roles[0]}/>
@@ -135,16 +131,16 @@ function NewGameModal({setShow, createGame}) {
           <Stone src={whiteStone}/>{t('white')}
           {
             config.white === 'ai' ?
-            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v})}  options={levels} initial={1}/> :
+            <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v})}  options={levels} initial={config.whiteDan}/> :
             <LineInput width='150px' defaultValue={config.whiteName} onChange={e => setConfig({...config, whiteName: e.target.value})} margin='35px 0px'/>
           }
           <DropDown width='170px' onChange={v => setConfig({...config, white: v})}  options={roles} initial={config.white === 'ai' ? roles[1] : roles[0]}/>
         </Side>
         <Row>
-         {t('komi')}<LineInput margin='0px 15px' width='60px' type='number' padding='0px 0px 0px 8px' defaultValue={config.komi} onChange={e => setConfig({...config, komi: parseFloat(e.target.value)})}/>
+         {t('komi')}<LineInput margin='0px 15px' width='60px' type='number' padding='0px 0px 0px 8px' defaultValue={config.komi} onChange={e => setConfig({...config, komi: e.target.value})}/>
         </Row>
         <Row>
-         {t('handicap')}<LineInput margin='0px 15px' width='50px' type='number' min='0' max='9' padding='0px 0px 0px 8px' defaultValue={config.handicap} onChange={e => setConfig({...config, handicap: parseInt(e.target.value)})}/>
+         {t('handicap')}<LineInput margin='0px 15px' width='50px' type='number' min='0' max='9' padding='0px 0px 0px 8px' defaultValue={config.handicap} onChange={e => setConfig({...config, handicap: e.target.value})}/>
         </Row>
         <Row>
           {t('rules')}<DropDown width='140px' margin='0px 15px' onChange={v => setConfig({...config, rules: v})} options={Rules} initial={config.rules === 'japanese' ? Rules[1] : Rules[0]}/>

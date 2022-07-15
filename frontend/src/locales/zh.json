@@ -39,5 +39,7 @@
   "_points": "目",
   "black_win": "黑勝",
   "white_win": "白勝",
-  "remove_dead": "點擊移走死子"
+  "remove_dead": "點擊移走死子",
+  "connect_error": "無法連接服務器 請檢查網絡並重試",
+  "resign_confirm": "確定要認輸?"
 }

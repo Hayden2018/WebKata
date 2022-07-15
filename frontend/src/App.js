@@ -22,7 +22,6 @@ import SettingModal from './components/settingModal'
 import i18n from './localizer'
 import { useTranslation } from 'react-i18next'
 
-
 const TopSection = styled.div`
   max-width: 640px;
   height: 60px;
@@ -108,9 +107,17 @@ var difficulty = null;
 var result = null;
 var blackName = 'Name';
 var whiteName = 'Name';
+var newGameConfig = {
+  black: 'player',
+  blackDan: '2D',
+  white: 'ai',
+  whiteDan: '2D',
+  komi: 6.5,
+  handicap: 0,
+  rules: 'japanese'
+}
 
 var save = localStorage.getItem('save');
-var lang = localStorage.getItem('lang') || 'en';
 if (save) {
   save = JSON.parse(save);
   cid = save.cid;
@@ -120,6 +127,10 @@ if (save) {
   blackName = save.bplayer;
 }
 
+var configString = localStorage.getItem('new');
+if (configString) newGameConfig = JSON.parse(configString);
+
+var lang = localStorage.getItem('lang') || 'en';
 i18n.changeLanguage(lang);
 
 export default function App() {
@@ -182,7 +193,7 @@ export default function App() {
       g.resumeInput();
     }
     catch (error) {
-      alert('Cannot connect to server. Please check your network and try again');
+      alert(t('connect_error'));
       g.undo(1);
       g.resumeInput();
       let [ex, ey] = convertPosition(g.moves[g.moves.length - 1].position);
@@ -213,20 +224,22 @@ export default function App() {
     }
   }
 
-  async function resign() {
-    localStorage.removeItem('save');
-    game.pauseInput();
-    if (human === 'B') {
-      setState('');
-      setTitle('white_win');
-      setBmove('resign');
-      setWmove('');
-    }
-    if (human === 'W') {
-      setState('');
-      setTitle('black_win');
-      setWmove('resign');
-      setBmove('');
+  function resign() {
+    if (window.confirm(t('resign_confirm'))) {
+      localStorage.removeItem('save');
+      game.pauseInput();
+      if (human === 'B') {
+        setState('');
+        setTitle('white_win');
+        setBmove('resign');
+        setWmove('');
+      }
+      if (human === 'W') {
+        setState('');
+        setTitle('black_win');
+        setWmove('resign');
+        setBmove('');
+      }
     }
   }
 
@@ -238,6 +251,11 @@ export default function App() {
     whiteName = cfg.whiteName;
     let c = document.getElementById('board');
     let volume = game.moveSound.volume;
+
+    delete cfg.blackName;
+    delete cfg.whiteName;
+    newGameConfig = cfg;
+    localStorage.setItem('new', JSON.stringify(cfg));
     
     try {
 
@@ -248,9 +266,12 @@ export default function App() {
       setState('active');
       setTitle('black_turn');
 
-      let { gid, wr, score } = await API.createGame(cfg.rules, difficulty, cfg.komi, cfg.handicap);
+      let komi = parseFloat(cfg.komi);
+      let handicap = parseInt(cfg.handicap);
 
-      game = new Game(cfg.komi, cfg.handicap, cfg.rules);
+      let { gid, wr, score } = await API.createGame(cfg.rules, difficulty, komi, handicap);
+
+      game = new Game(komi, handicap, cfg.rules);
       game.moveSound.volume = volume;
       game.initialScore = score;
       game.initialWr = wr;
@@ -267,7 +288,7 @@ export default function App() {
 
     }
     catch (error) {
-      alert('Cannot connect to server. Check your network and try again');
+      alert(t('connect_error'));
       window.location.reload();
     }
   }
@@ -399,7 +420,7 @@ export default function App() {
         </Button>
       </MenuSection>
 
-      { showNew && <NewGameModal setShow={setShowNew} createGame={createGame}/> }
+      { showNew && <NewGameModal setShow={setShowNew} createGame={createGame} cfg={newGameConfig}/> }
       { showRecord && <RecordModal setShow={setShowRecord} cfg={{bp: bplayer, wp: wplayer, state: state, game: game}}/> }
       { showSetting && <SettingModal setShow={setShowSetting} apply={applySetting} current={getSetting()}/> }
     </div>

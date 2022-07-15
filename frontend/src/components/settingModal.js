@@ -102,8 +102,6 @@ function SettingModal({setShow, apply, current}) {
   }
 
   if (config.rules) {
-    const whiteDan = parseInt(current.whiteDan.charAt(0));
-    const blackDan = parseInt(current.blackDan.charAt(0));
     return (
       <Background>
         <Modal>
@@ -112,7 +110,7 @@ function SettingModal({setShow, apply, current}) {
             <Stone src={blackStone}/>{t('black')}
             {
               config.black === 'ai' ?
-              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v, blackName: `${t('ai')} (${t(v)})`})}  options={levels} initial={blackDan - 1}/> :
+              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, blackDan: v, blackName: `${t('ai')} (${t(v)})`})}  options={levels} initial={config.blackDan}/> :
               <LineInput width='150px' defaultValue={config.blackName} onChange={e => setConfig({...config, blackName: e.target.value})} margin='35px 0px'/>
             }
           </Side>
@@ -120,7 +118,7 @@ function SettingModal({setShow, apply, current}) {
             <Stone src={whiteStone}/>{t('white')}
             {
               config.white === 'ai' ?
-              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v, whiteName: `${t('ai')} (${t(v)})`})}  options={levels} initial={whiteDan - 1}/> :
+              <OrderedSelector width='170px' margin='35px 0px' onChange={v => setConfig({...config, whiteDan: v, whiteName: `${t('ai')} (${t(v)})`})}  options={levels} initial={config.whiteDan}/> :
               <LineInput width='150px' defaultValue={config.whiteName} onChange={e => setConfig({...config, whiteName: e.target.value})} margin='35px 0px'/>
             }
           </Side>
