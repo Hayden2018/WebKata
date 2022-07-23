@@ -35,7 +35,7 @@ function convertPosition(pos) {
 }
 
 function getKataQuery(qid, game) {
-  let visitMap = {'1D': 8, '2D': 8, '3D': 32, '4D': 8, '5D': 32, '6D': 12, '7D': 60, '8D': 12, '9D': 60}
+  let visitMap = {'1D': 8, '2D': 8, '3D': 32, '4D': 12, '5D': 36, '6D': 12, '7D': 36, '8D': 12, '9D': 36}
   let visits  = visitMap[game.difficulty]
   delete game.difficulty
   let query = {...game, id: qid, maxVisits: visits}

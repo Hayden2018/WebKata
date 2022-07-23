@@ -259,6 +259,8 @@ export default function App() {
     
     try {
 
+      if (onMobile) document.dispatchEvent(new CustomEvent('confirm-move', {detail: {confirm: false}}));
+
       setBplayer(blackName);
       setWplayer(whiteName);
       setBmove('');
