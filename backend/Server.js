@@ -1,6 +1,5 @@
 const process = require('process')
 const express = require('express')
-const http = require ('http')
 const fs = require('fs')
 const EventEmitter = require('events')
 const { execFile } = require('child_process')
@@ -124,7 +123,7 @@ QueryCache['9D'] = QueryCache['8D']
 
 const app = express()
 
-app.use('/', (req, res, next) => {
+app.use('/', (req, _, next) => {
   let port = req.socket.localPort
   let page = req.path === '/' || req.path === '/index.html'
   if (page) log(port, `${new Date().toISOString()} ${req.ip} PAGE\n`)
@@ -198,12 +197,12 @@ app.post('/api/move', (req, res) => {
       else [x, y] = convertPosition(topMove.move)
 
       log(port, `${new Date().toISOString()} ${req.ip} MOVE ${difficulty}\n`)
-      setTimeout(() => res.status(200).json({
+      res.status(200).json({
         x: x,
         y: y,
         pass: pass,
         info: {wr: wr, score: score}
-      }), 150)
+      })
     })
     QueryCache[difficulty][qid] = query
     Engine[difficulty].stdin.write(query)
@@ -234,6 +233,7 @@ app.post('/api/deadstones', async (req, res) => {
     log(port, `${new Date().toISOString()} ${req.ip} COUNT ERROR ${error.message}\n`)
   }
 })
+
 
 app.listen(80, '0.0.0.0')
 app.listen(3002, '0.0.0.0')
