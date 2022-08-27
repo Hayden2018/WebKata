@@ -9,13 +9,12 @@ const deadstones = require('@sabaki/deadstones')
 const { convertPosition, convertCoordinate, getKataQuery, getInitialMoves } = require('./backend-utils.js')
 
 var Emitter = new EventEmitter()
-var ResultBuffer = {'1D': '', '2D': '', '4D': '', '6D': '', '8D': ''}
-var QueryCache = {'1D': {}, '2D': {}, '4D': {}, '6D': {}, '8D': {}}
+var ResultBuffer = {'1D': '', '4D': '', '6D': '', '8D': ''}
+var QueryCache = {'1D': {}, '4D': {}, '6D': {}, '8D': {}}
 var Engine = {}
 
 var weightFile = {
-  '1D': './kata1-b6c96-9000.txt.gz',
-  '2D': './kata1-b6c96-10000.txt.gz',
+  '1D': './kata1-b6c96-10000.txt.gz',
   '4D': './kata1-b10c128-11500.txt.gz',
   '6D': './kata1-b15c192-12200.txt.gz',
   '8D': './kata1-b20c256-12900.bin.gz'
@@ -23,12 +22,11 @@ var weightFile = {
 
 process.chdir('./katago-v1.10.0-eigen')
 
-Engine['1D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b6c96-9000.txt.gz'])
-Engine['2D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b6c96-10000.txt.gz'])
+Engine['1D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b6c96-10000.txt.gz'])
+Engine['4D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b10c128-11500.txt.gz'])
 
 process.chdir('../katago-v1.10.0')
 
-Engine['4D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b10c128-11500.txt.gz'])
 Engine['6D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b15c192-12200.txt.gz'])
 Engine['8D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b20c256-12900.bin.gz'])
 
@@ -45,11 +43,12 @@ const exitHandle = (e) => {
 
   console.log(`${new Date().toISOString()} Engine ${e} accidentally exited`)
 
-  if (['1D', '2D'].includes(e)) process.chdir('./katago-v1.10.0-eigen')
-  if (['4D', '6D', '8D'].includes(e)) process.chdir('./katago-v1.10.0')
+  if (['1D', '4D'].includes(e)) process.chdir('./katago-v1.10.0-eigen')
+  if (['6D', '8D'].includes(e)) process.chdir('./katago-v1.10.0')
   ResultBuffer[e] = ''
   Engine[e] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', weightFile[e]])
-  if (e === '2D') Engine['3D'] = Engine[e]
+  if (e === '1D') Engine['2D'] = Engine[e]
+  if (e === '1D') Engine['3D'] = Engine[e]
   if (e === '4D') Engine['5D'] = Engine[e]
   if (e === '6D') Engine['7D'] = Engine[e]
   if (e === '8D') Engine['9D'] = Engine[e]
@@ -111,12 +110,14 @@ for (const e in Engine) {
   Engine[e].on('close', () => exitHandle(e))
 }
 
-Engine['3D'] = Engine['2D']
+Engine['2D'] = Engine['1D']
+Engine['3D'] = Engine['1D']
 Engine['5D'] = Engine['4D']
 Engine['7D'] = Engine['6D']
 Engine['9D'] = Engine['8D']
 
-QueryCache['3D'] = QueryCache['2D']
+QueryCache['2D'] = QueryCache['1D']
+QueryCache['3D'] = QueryCache['1D']
 QueryCache['5D'] = QueryCache['4D']
 QueryCache['7D'] = QueryCache['6D']
 QueryCache['9D'] = QueryCache['8D']
