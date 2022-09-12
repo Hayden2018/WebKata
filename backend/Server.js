@@ -20,13 +20,10 @@ var weightFile = {
   '8D': './kata1-b20c256-12900.bin.gz'
 }
 
-process.chdir('./katago-v1.10.0-eigen')
+process.chdir('./katago-v1.10.0')
 
 Engine['1D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b6c96-10000.txt.gz'])
 Engine['4D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b10c128-11500.txt.gz'])
-
-process.chdir('../katago-v1.10.0')
-
 Engine['6D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b15c192-12200.txt.gz'])
 Engine['8D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b20c256-12900.bin.gz'])
 
@@ -43,9 +40,8 @@ const exitHandle = (e) => {
 
   console.log(`${new Date().toISOString()} Engine ${e} accidentally exited`)
 
-  if (['1D', '4D'].includes(e)) process.chdir('./katago-v1.10.0-eigen')
-  if (['6D', '8D'].includes(e)) process.chdir('./katago-v1.10.0')
   ResultBuffer[e] = ''
+  process.chdir('./katago-v1.10.0')
   Engine[e] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', weightFile[e]])
   if (e === '1D') Engine['2D'] = Engine[e]
   if (e === '1D') Engine['3D'] = Engine[e]
