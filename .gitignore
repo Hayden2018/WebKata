@@ -1,8 +1,7 @@
 frontend/node_modules/
 backend/node_modules/
 backend/public/
-backend/katago-v1.10.0/
-backend/katago-v1.10.0-eigen/
+backend/katago-v1.12.4-cuda11.2-windows-x64/
 backend/cert.pem
 backend/csr.pem
 backend/key.pem

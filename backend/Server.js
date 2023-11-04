@@ -1,236 +1,209 @@
-const process = require('process')
 const express = require('express')
 const fs = require('fs')
 const EventEmitter = require('events')
 const { execFile } = require('child_process')
-const { v4: generateID } = require('uuid')
 const deadstones = require('@sabaki/deadstones')
 
-const { convertPosition, convertCoordinate, getKataQuery, getInitialMoves } = require('./backend-utils.js')
+const {
+    convertPosition,
+    convertCoordinate,
+    getKataQuery,
+    getInitialMoves,
+} = require('./backend-utils.js')
 
-var Emitter = new EventEmitter()
-var ResultBuffer = {'1D': '', '4D': '', '6D': '', '8D': ''}
-var QueryCache = {'1D': {}, '4D': {}, '6D': {}, '8D': {}}
-var Engine = {}
+const ENGINE_FOLDER = './katago-v1.12.4-cuda11.2-windows-x64'
+const ENGINE_PATH = './katago-v1.12.4-cuda11.2-windows-x64/katago.exe'
+const ENGINE_CFG = './katago-v1.12.4-cuda11.2-windows-x64/analysis_example.cfg'
 
-var weightFile = {
-  '1D': './kata1-b6c96-10000.txt.gz',
-  '4D': './kata1-b10c128-11500.txt.gz',
-  '6D': './kata1-b15c192-12200.txt.gz',
-  '8D': './kata1-b20c256-12900.bin.gz'
+const Emitter = new EventEmitter()
+const ResultBuffer = { '6B': '', '10B': '', '18B': '' }
+const QueryCache = { '6B': {}, '10B': {}, '18B': {} }
+
+const weightFile = {
+    '6B': ENGINE_FOLDER + '/b6c96-10000.txt.gz',
+    '10B': ENGINE_FOLDER + '/b10c128-11500.txt.gz',
+    '18B': ENGINE_FOLDER + '/b18c384-13500.bin.gz',
 }
 
-process.chdir('./katago-v1.10.0')
+const Engines = {
+    '6B': execFile(ENGINE_PATH, ['analysis', '-config', ENGINE_CFG, '-model', weightFile['6B']]),
+    '10B': execFile(ENGINE_PATH, ['analysis', '-config', ENGINE_CFG, '-model', weightFile['10B']]),
+    '18B': execFile(ENGINE_PATH, ['analysis', '-config', ENGINE_CFG, '-model', weightFile['18B']]),
+}
 
-Engine['1D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b6c96-10000.txt.gz'])
-Engine['4D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b10c128-11500.txt.gz'])
-Engine['6D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b15c192-12200.txt.gz'])
-Engine['8D'] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', './kata1-b20c256-12900.bin.gz'])
-
-process.chdir('../')
-prodLog = fs.createWriteStream('prod.log', {flags : 'a'})
-testLog = fs.createWriteStream('test.log', {flags : 'a'})
+prodLog = fs.createWriteStream('prod.log', { flags: 'a' })
+testLog = fs.createWriteStream('test.log', { flags: 'a' })
 
 function log(port, content) {
-  if (port === 80) prodLog.write(content)
-  else testLog.write(content)
+    console.log(content)
+    if (port === 80) {
+        prodLog.write(content + '\n')
+    } else {
+        testLog.write(content + '\n')
+    }
 }
 
-const exitHandle = (e) => {
+const exitHandle = (size) => {
+    console.log(`${new Date().toISOString()} Engine ${size} accidentally exited`)
 
-  console.log(`${new Date().toISOString()} Engine ${e} accidentally exited`)
+    ResultBuffer[size] = ''
+    Engines[size] = execFile(ENGINE_PATH, [
+        'analysis',
+        '-config',
+        ENGINE_CFG,
+        '-model',
+        weightFile[size],
+    ])
 
-  ResultBuffer[e] = ''
-  process.chdir('./katago-v1.10.0')
-  Engine[e] = execFile('./katago.exe', ['analysis', '-config', 'analysis_example.cfg',  '-model', weightFile[e]])
-  if (e === '1D') Engine['2D'] = Engine[e]
-  if (e === '1D') Engine['3D'] = Engine[e]
-  if (e === '4D') Engine['5D'] = Engine[e]
-  if (e === '6D') Engine['7D'] = Engine[e]
-  if (e === '8D') Engine['9D'] = Engine[e]
-  process.chdir('../')
+    Engines[size].stdout.on('data', (chunk) => {
+        try {
+            const result = JSON.parse(ResultBuffer[size] + chunk)
+            const { id } = result
+            ResultBuffer[size] = ''
+            Emitter.emit(id, result)
+        } catch {
+            ResultBuffer[size] += chunk
+        }
+    })
 
-  Engine[e].stdout.on('data', chunk => {
-    try {
-      let result = JSON.parse(ResultBuffer[e] + chunk)
-      let id = result.id
-      ResultBuffer[e] = ''
-      Emitter.emit(id, result)
+    Engines[size].stderr.on('data', (data) => {
+        try {
+            const result = JSON.parse(data)
+            const { id } = result
+            Emitter.emit(id, result)
+        } catch {
+            // Should not enter here
+        }
+    })
+
+    Engines[size].on('close', () => exitHandle(size))
+    for (const qid in QueryCache[size]) {
+        Engines[size].stdin.write(QueryCache[size][qid])
     }
-    catch (error) {
-      ResultBuffer[e] += chunk
-    }
-  })
-
-  Engine[e].stderr.on('data', data => {
-    try {
-      let result = JSON.parse(data)
-      let id = result.id
-      Emitter.emit(id, result)
-    }
-    catch {
-      // Should not enter here
-    }
-  })
-
-  Engine[e].on('close', () => exitHandle(e))
-  for (const q in QueryCache[e]) Engine[e].stdin.write(QueryCache[e][q])
 }
 
+for (const size in Engines) {
+    Engines[size].stdout.on('data', (chunk) => {
+        try {
+            const result = JSON.parse(ResultBuffer[size] + chunk)
+            const { id } = result
+            ResultBuffer[size] = ''
+            Emitter.emit(id, result)
+        } catch {
+            ResultBuffer[size] += chunk
+        }
+    })
 
-for (const e in Engine) {
+    Engines[size].stderr.on('data', (data) => {
+        try {
+            const result = JSON.parse(data)
+            const { id } = result.id
+            Emitter.emit(id, result)
+        } catch {
+            // Should not enter here
+        }
+    })
 
-  Engine[e].stdout.on('data', chunk => {
-    try {
-      let result = JSON.parse(ResultBuffer[e] + chunk)
-      let id = result.id
-      ResultBuffer[e] = ''
-      Emitter.emit(id, result)
-    }
-    catch (error) {
-      ResultBuffer[e] += chunk
-    }
-  })
-
-  Engine[e].stderr.on('data', data => {
-    try {
-      let result = JSON.parse(data)
-      let id = result.id
-      Emitter.emit(id, result)
-    }
-    catch {
-      // Should not enter here
-    }
-  })
-
-  Engine[e].on('close', () => exitHandle(e))
+    Engines[size].on('close', () => exitHandle(size))
 }
-
-Engine['2D'] = Engine['1D']
-Engine['3D'] = Engine['1D']
-Engine['5D'] = Engine['4D']
-Engine['7D'] = Engine['6D']
-Engine['9D'] = Engine['8D']
-
-QueryCache['2D'] = QueryCache['1D']
-QueryCache['3D'] = QueryCache['1D']
-QueryCache['5D'] = QueryCache['4D']
-QueryCache['7D'] = QueryCache['6D']
-QueryCache['9D'] = QueryCache['8D']
 
 const app = express()
-
-app.use('/', (req, _, next) => {
-  let port = req.socket.localPort
-  let page = req.path === '/' || req.path === '/index.html'
-  if (page) log(port, `${new Date().toISOString()} ${req.ip} PAGE\n`)
-  next()
-})
-
 app.use(express.static('public'))
 app.use(express.json())
 
 app.post('/api/create', (req, res) => {
-  let port = req.socket.localPort
-  try {
-    let id = generateID()
-    let { rules, difficulty, komi, handicap } = req.body
-    let gameState = {
-      rules: rules,
-      initialStones: getInitialMoves(handicap),
-      moves: [],
-      initialPlayer: handicap >= 2 ? 'W' : 'B',
-      difficulty: difficulty,
-      komi: komi,
-      boardXSize: 19,
-      boardYSize: 19
+    const port = req.socket.localPort
+    const dateString = new Date().toISOString()
+    try {
+        const { rules, difficulty, komi, handicap } = req.body
+        const gameState = {
+            rules,
+            initialStones: getInitialMoves(handicap),
+            initialPlayer: handicap >= 2 ? 'W' : 'B',
+            difficulty,
+            komi,
+            moves: [],
+            boardXSize: 19,
+            boardYSize: 19,
+        }
+        const { qid, size, query } = getKataQuery(gameState)
+        Emitter.once(qid, (result) => {
+            if ('error' in result) {
+                log(port, `${dateString} ${req.ip} CREATE ERROR ${result.error}`)
+                res.status(400).json(result)
+                return
+            }
+            const topMove = result.moveInfos[0]
+            log(port, `${dateString} ${req.ip} CREATE ${difficulty}`)
+            res.status(200).json({
+                gid: qid,
+                score: topMove.scoreLead,
+                wr: topMove.winrate,
+            })
+        })
+        QueryCache[size][qid] = query
+        Engines[size].stdin.write(query)
+    } catch (error) {
+        res.status(400).send('Request Failed')
+        log(port, `${dateString} ${req.ip} CREATE ERROR ${error.message}`)
     }
-    let query = getKataQuery(id, gameState)
-    Emitter.once(id, result => {
-      delete QueryCache[difficulty][id]
-      if ('error' in result) {
-        log(port, `${new Date().toISOString()} ${req.ip} CREATE ERROR ${result.error}\n`)
-        res.status(400).json(result)
-        return
-      }
-      let topMove = result.moveInfos[0]
-      let wr = topMove.winrate
-      let score = topMove.scoreLead
-      log(port, `${new Date().toISOString()} ${req.ip} CREATE ${difficulty}\n`)
-      res.status(200).json({
-        gid: id,
-        wr: wr,
-        score: score
-      })
-    })
-    QueryCache[difficulty][id] = query
-    Engine[difficulty].stdin.write(query)
-  }
-  catch (error) {
-    res.status(400).send('Request Failed')
-    log(port, `${new Date().toISOString()} ${req.ip} CREATE ERROR ${error.message}\n`)
-  }
 })
 
 app.post('/api/move', (req, res) => {
-  let port = req.socket.localPort
-  try {
-    let { game } = req.body
-    let difficulty = game.difficulty
-    let qid = generateID()
-    let query = getKataQuery(qid, game)
-    Emitter.once(qid, result => {
-      delete QueryCache[difficulty][qid]
-      if ('error' in result) {
-        log(port, `${new Date().toISOString()} ${req.ip} MOVE ERROR ${result.error}\n`)
-        res.status(400).json(result)
-        return
-      }
-      let topMove = result.moveInfos[0]
-      let wr = topMove.winrate
-      let score = topMove.scoreLead
-      let x = 0, y = 0, pass = false
-      if (topMove.move === 'pass') pass = true
-      else [x, y] = convertPosition(topMove.move)
-
-      log(port, `${new Date().toISOString()} ${req.ip} MOVE ${difficulty}\n`)
-      res.status(200).json({
-        x: x,
-        y: y,
-        pass: pass,
-        info: {wr: wr, score: score}
-      })
-    })
-    QueryCache[difficulty][qid] = query
-    Engine[difficulty].stdin.write(query)
-    
-  }
-  catch (error) {
-    res.status(400).send('Request Failed')
-    log(port, `${new Date().toISOString()} ${req.ip} MOVE ERROR ${error.message}\n`)
-  }
+    const port = req.socket.localPort
+    const dateString = new Date().toISOString()
+    try {
+        const { game } = req.body
+        const { difficulty } = game
+        const { qid, size, query } = getKataQuery(game)
+        Emitter.once(qid, (result) => {
+            if ('error' in result) {
+                log(port, `${dateString} ${req.ip} MOVE ERROR ${result.error}`)
+                res.status(400).json(result)
+                return
+            }
+            const topMove = result.moveInfos[0]
+            let x = 0,
+                y = 0,
+                pass = false
+            if (topMove.move === 'pass') pass = true
+            else [x, y] = convertPosition(topMove.move)
+            log(port, `${dateString} ${req.ip} MOVE ${difficulty}`)
+            res.status(200).json({
+                x,
+                y,
+                pass,
+                info: {
+                    score: topMove.scoreLead,
+                    wr: topMove.winrate,
+                },
+            })
+        })
+        QueryCache[size][qid] = query
+        Engines[size].stdin.write(query)
+    } catch (error) {
+        res.status(400).send('Request Failed')
+        log(port, `${dateString} ${req.ip} MOVE ERROR ${error.message}`)
+    }
 })
 
 app.post('/api/deadstones', async (req, res) => {
-  let port = req.socket.localPort
-  try {
-    let { board } = req.body
-    let vertices = await deadstones.guess(board, {finished: true, iterations: 200})
-    vertices = vertices.map(v => {
-      let [y, x] = v
-      return convertCoordinate(x, y)
-    })
-    log(port, `${new Date().toISOString()} ${req.ip} COUNT\n`)
-    res.status(200).json({
-      vertices: vertices
-    })
-  }
-  catch (error) {
-    res.status(400).send('Request Failed')
-    log(port, `${new Date().toISOString()} ${req.ip} COUNT ERROR ${error.message}\n`)
-  }
+    const port = req.socket.localPort
+    const dateString = new Date().toISOString()
+    try {
+        const { board } = req.body
+        const vertices = await deadstones.guess(board, { finished: true, iterations: 200 })
+        vertices = vertices.map((v) => {
+            const [y, x] = v
+            return convertCoordinate(x, y)
+        })
+        log(port, `${dateString} ${req.ip} COUNT`)
+        res.status(200).json({ vertices })
+    } catch (error) {
+        res.status(400).send('Request Failed')
+        log(port, `${dateString} ${req.ip} COUNT ERROR ${error.message}`)
+    }
 })
-
 
 app.listen(80, '0.0.0.0')
 app.listen(3002, '0.0.0.0')

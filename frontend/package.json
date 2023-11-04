@@ -1,6 +1,6 @@
 {
-  "name": "webgo",
-  "version": "0.1.0",
+  "name": "webkata",
+  "version": "0.9.0",
   "private": true,
   "proxy": "http://127.0.0.1:3002",
   "dependencies": {
